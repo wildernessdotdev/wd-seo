@@ -422,9 +422,9 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Archive Robots Defaults', 'wd-seo' ); ?></th>
 				<td>
-					<fieldset>
-						<label><input type="checkbox" name="wd_seo[noindex_search]" value="1" <?php checked( ! empty( $opts['noindex_search'] ) ); ?> /> <?php esc_html_e( 'Noindex search results', 'wd-seo' ); ?></label><br />
-						<label><input type="checkbox" name="wd_seo[noindex_author]" value="1" <?php checked( ! empty( $opts['noindex_author'] ) ); ?> /> <?php esc_html_e( 'Noindex author archives', 'wd-seo' ); ?></label><br />
+					<fieldset class="wd-seo-checkbox-group">
+						<label><input type="checkbox" name="wd_seo[noindex_search]" value="1" <?php checked( ! empty( $opts['noindex_search'] ) ); ?> /> <?php esc_html_e( 'Noindex search results', 'wd-seo' ); ?></label>
+						<label><input type="checkbox" name="wd_seo[noindex_author]" value="1" <?php checked( ! empty( $opts['noindex_author'] ) ); ?> /> <?php esc_html_e( 'Noindex author archives', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[noindex_date]" value="1" <?php checked( ! empty( $opts['noindex_date'] ) ); ?> /> <?php esc_html_e( 'Noindex date archives', 'wd-seo' ); ?></label>
 					</fieldset>
 				</td>
@@ -454,10 +454,12 @@ class WD_SEO_Admin {
 					<th scope="row"><?php echo esc_html( $obj->labels->name ); ?> (<code><?php echo esc_html( $slug ); ?></code>)</th>
 					<td>
 						<input type="text" class="regular-text wd-seo-template-input" name="wd_seo[post_type_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $pt_tpls[ $slug ] ) ? $pt_tpls[ $slug ] : '%%title%% %%sep%% %%sitename%%' ); ?>"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), sprintf( /* translators: %s: post type label. */ __( '%s title template', 'wd-seo' ), $obj->labels->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
-						<label class="wd-seo-check-inline">
-							<input type="checkbox" name="wd_seo[noindex_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_pts, true ) ); ?> />
-							<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
-						</label>
+						<div class="wd-seo-checkbox-group wd-seo-checkbox-group--below">
+							<label class="wd-seo-check">
+								<input type="checkbox" name="wd_seo[noindex_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_pts, true ) ); ?> />
+								<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
+							</label>
+						</div>
 					</td>
 				</tr>
 			<?php endforeach; ?>
@@ -471,10 +473,12 @@ class WD_SEO_Admin {
 					<th scope="row"><?php echo esc_html( $obj->labels->name ); ?> (<code><?php echo esc_html( $slug ); ?></code>)</th>
 					<td>
 						<input type="text" class="regular-text wd-seo-template-input" name="wd_seo[taxonomy_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $tax_tpls[ $slug ] ) ? $tax_tpls[ $slug ] : '%%term%% %%sep%% %%sitename%%' ); ?>"<?php echo self::token_attrs( array( 'term', 'sep', 'sitename', 'tagline' ), sprintf( /* translators: %s: taxonomy label. */ __( '%s title template', 'wd-seo' ), $obj->labels->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
-						<label class="wd-seo-check-inline">
-							<input type="checkbox" name="wd_seo[noindex_taxonomies][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_tx, true ) ); ?> />
-							<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
-						</label>
+						<div class="wd-seo-checkbox-group wd-seo-checkbox-group--below">
+							<label class="wd-seo-check">
+								<input type="checkbox" name="wd_seo[noindex_taxonomies][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_tx, true ) ); ?> />
+								<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
+							</label>
+						</div>
 					</td>
 				</tr>
 			<?php endforeach; ?>
@@ -494,8 +498,10 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Social Meta Tags', 'wd-seo' ); ?></th>
 				<td>
-					<label><input type="checkbox" name="wd_seo[og_enabled]" value="1" <?php checked( ! empty( $opts['og_enabled'] ) ); ?> /> <?php esc_html_e( 'Output Open Graph tags', 'wd-seo' ); ?></label><br />
-					<label><input type="checkbox" name="wd_seo[twitter_enabled]" value="1" <?php checked( ! empty( $opts['twitter_enabled'] ) ); ?> /> <?php esc_html_e( 'Output X / Twitter card tags', 'wd-seo' ); ?></label>
+					<div class="wd-seo-checkbox-group">
+						<label><input type="checkbox" name="wd_seo[og_enabled]" value="1" <?php checked( ! empty( $opts['og_enabled'] ) ); ?> /> <?php esc_html_e( 'Output Open Graph tags', 'wd-seo' ); ?></label>
+						<label><input type="checkbox" name="wd_seo[twitter_enabled]" value="1" <?php checked( ! empty( $opts['twitter_enabled'] ) ); ?> /> <?php esc_html_e( 'Output X / Twitter card tags', 'wd-seo' ); ?></label>
+					</div>
 				</td>
 			</tr>
 			<tr>
@@ -524,7 +530,7 @@ class WD_SEO_Admin {
 		<table class="form-table" role="presentation">
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Structured Data', 'wd-seo' ); ?></th>
-				<td><label><input type="checkbox" name="wd_seo[schema_enabled]" value="1" <?php checked( ! empty( $opts['schema_enabled'] ) ); ?> /> <?php esc_html_e( 'Output lean JSON-LD @graph (WebSite, Organization/Person, WebPage, Article, BreadcrumbList)', 'wd-seo' ); ?></label></td>
+				<td><div class="wd-seo-checkbox-group"><label><input type="checkbox" name="wd_seo[schema_enabled]" value="1" <?php checked( ! empty( $opts['schema_enabled'] ) ); ?> /> <?php esc_html_e( 'Output lean JSON-LD @graph (WebSite, Organization/Person, WebPage, Article, BreadcrumbList)', 'wd-seo' ); ?></label></div></td>
 			</tr>
 			<tr>
 				<th scope="row"><label for="wd_seo_schema_type"><?php esc_html_e( 'Publisher Type', 'wd-seo' ); ?></label></th>
@@ -574,9 +580,11 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'XML Sitemap', 'wd-seo' ); ?></th>
 				<td>
-					<label><input type="checkbox" name="wd_seo[sitemap_enabled]" value="1" <?php checked( ! empty( $opts['sitemap_enabled'] ) ); ?> /> <?php esc_html_e( 'Enable WordPress core XML sitemap (filtered by this plugin)', 'wd-seo' ); ?></label><br />
-					<label><input type="checkbox" name="wd_seo[sitemap_index_alias]" value="1" <?php checked( ! empty( $opts['sitemap_index_alias'] ) ); ?> /> <?php esc_html_e( 'Redirect /sitemap_index.xml to /wp-sitemap.xml (301)', 'wd-seo' ); ?></label><br />
-					<label><input type="checkbox" name="wd_seo[sitemap_exclude_users]" value="1" <?php checked( ! empty( $opts['sitemap_exclude_users'] ) ); ?> /> <?php esc_html_e( 'Exclude author/user sitemaps', 'wd-seo' ); ?></label>
+					<div class="wd-seo-checkbox-group">
+						<label><input type="checkbox" name="wd_seo[sitemap_enabled]" value="1" <?php checked( ! empty( $opts['sitemap_enabled'] ) ); ?> /> <?php esc_html_e( 'Enable WordPress core XML sitemap (filtered by this plugin)', 'wd-seo' ); ?></label>
+						<label><input type="checkbox" name="wd_seo[sitemap_index_alias]" value="1" <?php checked( ! empty( $opts['sitemap_index_alias'] ) ); ?> /> <?php esc_html_e( 'Redirect /sitemap_index.xml to /wp-sitemap.xml (301)', 'wd-seo' ); ?></label>
+						<label><input type="checkbox" name="wd_seo[sitemap_exclude_users]" value="1" <?php checked( ! empty( $opts['sitemap_exclude_users'] ) ); ?> /> <?php esc_html_e( 'Exclude author/user sitemaps', 'wd-seo' ); ?></label>
+					</div>
 					<p class="description">
 						<?php esc_html_e( 'Sitemap URL:', 'wd-seo' ); ?>
 						<a href="<?php echo esc_url( home_url( '/wp-sitemap.xml' ) ); ?>" target="_blank" rel="noopener"><?php echo esc_html( home_url( '/wp-sitemap.xml' ) ); ?></a>
@@ -587,23 +595,27 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Exclude Post Types', 'wd-seo' ); ?></th>
 				<td>
-					<?php foreach ( $post_types as $slug => $obj ) : ?>
-						<label class="wd-seo-check-block">
-							<input type="checkbox" name="wd_seo[sitemap_exclude_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $ex_pts, true ) ); ?> />
-							<?php echo esc_html( $obj->labels->name ); ?> (<code><?php echo esc_html( $slug ); ?></code>)
-						</label>
-					<?php endforeach; ?>
+					<div class="wd-seo-checkbox-group">
+						<?php foreach ( $post_types as $slug => $obj ) : ?>
+							<label class="wd-seo-check">
+								<input type="checkbox" name="wd_seo[sitemap_exclude_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $ex_pts, true ) ); ?> />
+								<?php echo esc_html( $obj->labels->name ); ?> <code><?php echo esc_html( $slug ); ?></code>
+							</label>
+						<?php endforeach; ?>
+					</div>
 				</td>
 			</tr>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Exclude Taxonomies', 'wd-seo' ); ?></th>
 				<td>
-					<?php foreach ( $taxonomies as $slug => $obj ) : ?>
-						<label class="wd-seo-check-block">
-							<input type="checkbox" name="wd_seo[sitemap_exclude_taxonomies][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $ex_tax, true ) ); ?> />
-							<?php echo esc_html( $obj->labels->name ); ?> (<code><?php echo esc_html( $slug ); ?></code>)
-						</label>
-					<?php endforeach; ?>
+					<div class="wd-seo-checkbox-group">
+						<?php foreach ( $taxonomies as $slug => $obj ) : ?>
+							<label class="wd-seo-check">
+								<input type="checkbox" name="wd_seo[sitemap_exclude_taxonomies][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $ex_tax, true ) ); ?> />
+								<?php echo esc_html( $obj->labels->name ); ?> <code><?php echo esc_html( $slug ); ?></code>
+							</label>
+						<?php endforeach; ?>
+					</div>
 				</td>
 			</tr>
 			<tr>
@@ -636,21 +648,23 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'AI Endpoints', 'wd-seo' ); ?></th>
 				<td>
-					<label><input type="checkbox" name="wd_seo[llms_enabled]" value="1" <?php checked( ! empty( $opts['llms_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms.txt and advertise via Link / <link rel="describedby">', 'wd-seo' ); ?></label><br />
-					<label><input type="checkbox" name="wd_seo[llms_full_enabled]" value="1" <?php checked( ! empty( $opts['llms_full_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms-full.txt (full Markdown of all published posts and pages)', 'wd-seo' ); ?></label><br />
-					<label><input type="checkbox" name="wd_seo[markdown_enabled]" value="1" <?php checked( ! empty( $opts['markdown_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve Markdown copies (.md URLs, ?format=markdown, Accept: text/markdown)', 'wd-seo' ); ?></label><br />
-					<label><input type="checkbox" name="wd_seo[llms_cache_enabled]" value="1" <?php checked( ! empty( $opts['llms_cache_enabled'] ) ); ?> /> <?php esc_html_e( 'Cache generated llms.txt / llms-full.txt in transients (12 hours, auto-flushed on publish)', 'wd-seo' ); ?></label>
+					<div class="wd-seo-checkbox-group">
+						<label><input type="checkbox" name="wd_seo[llms_enabled]" value="1" <?php checked( ! empty( $opts['llms_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms.txt and advertise via Link / <link rel="describedby">', 'wd-seo' ); ?></label>
+						<label><input type="checkbox" name="wd_seo[llms_full_enabled]" value="1" <?php checked( ! empty( $opts['llms_full_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms-full.txt (full Markdown of all published posts and pages)', 'wd-seo' ); ?></label>
+						<label><input type="checkbox" name="wd_seo[markdown_enabled]" value="1" <?php checked( ! empty( $opts['markdown_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve Markdown copies (.md URLs, ?format=markdown, Accept: text/markdown)', 'wd-seo' ); ?></label>
+						<label><input type="checkbox" name="wd_seo[llms_cache_enabled]" value="1" <?php checked( ! empty( $opts['llms_cache_enabled'] ) ); ?> /> <?php esc_html_e( 'Cache generated llms.txt / llms-full.txt in transients (12 hours, auto-flushed on publish)', 'wd-seo' ); ?></label>
+					</div>
 				</td>
 			</tr>
 			<tr>
 				<th scope="row" id="wd-seo-llms-post-types-label"><?php esc_html_e( 'Include post types', 'wd-seo' ); ?></th>
 				<td>
-					<fieldset class="wd-seo-llms-types" aria-labelledby="wd-seo-llms-post-types-label" aria-describedby="wd-seo-llms-post-types-help">
+					<fieldset class="wd-seo-checkbox-group" aria-labelledby="wd-seo-llms-post-types-label" aria-describedby="wd-seo-llms-post-types-help">
 						<?php
 						$llms_pts = WD_SEO_Options::sanitize_llms_post_types( $opts['llms_post_types'] );
 						foreach ( $post_types as $slug => $obj ) :
 							?>
-							<label class="wd-seo-llms-type">
+							<label class="wd-seo-check">
 								<input type="checkbox" name="wd_seo[llms_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $llms_pts, true ) ); ?> />
 								<span><?php echo esc_html( $obj->labels->name ); ?> <code><?php echo esc_html( $slug ); ?></code></span>
 							</label>
@@ -662,12 +676,14 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Markdown Post Types', 'wd-seo' ); ?></th>
 				<td>
-					<?php foreach ( $post_types as $slug => $obj ) : ?>
-						<label class="wd-seo-check-inline">
-							<input type="checkbox" name="wd_seo[markdown_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $md_pts, true ) ); ?> />
-							<?php echo esc_html( $obj->labels->name ); ?>
-						</label>
-					<?php endforeach; ?>
+					<div class="wd-seo-checkbox-group">
+						<?php foreach ( $post_types as $slug => $obj ) : ?>
+							<label class="wd-seo-check">
+								<input type="checkbox" name="wd_seo[markdown_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $md_pts, true ) ); ?> />
+								<?php echo esc_html( $obj->labels->name ); ?>
+							</label>
+						<?php endforeach; ?>
+					</div>
 				</td>
 			</tr>
 			<tr>
@@ -839,7 +855,9 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'PageSpeed scores', 'wd-seo' ); ?></th>
 				<td>
-					<label><input type="checkbox" name="wd_seo[pagespeed_enabled]" value="1" <?php checked( $enabled ); ?> /> <?php esc_html_e( 'Enable PageSpeed Insights scores', 'wd-seo' ); ?></label>
+					<div class="wd-seo-checkbox-group">
+						<label><input type="checkbox" name="wd_seo[pagespeed_enabled]" value="1" <?php checked( $enabled ); ?> /> <?php esc_html_e( 'Enable PageSpeed Insights scores', 'wd-seo' ); ?></label>
+					</div>
 					<p class="description"><?php esc_html_e( 'Optional. Off by default. When off, no scheduled checks run and no scores are shown.', 'wd-seo' ); ?></p>
 				</td>
 			</tr>
@@ -1161,9 +1179,11 @@ class WD_SEO_Admin {
 		<tr class="form-field">
 			<th scope="row"><?php esc_html_e( 'Robots & Sitemap', 'wd-seo' ); ?></th>
 			<td>
-				<label class="wd-seo-check-inline"><input type="checkbox" name="wd_seo_term[noindex]" value="1" <?php checked( $seo['noindex'] ); ?> /> <?php esc_html_e( 'Noindex', 'wd-seo' ); ?></label>
-				<label class="wd-seo-check-inline"><input type="checkbox" name="wd_seo_term[nofollow]" value="1" <?php checked( $seo['nofollow'] ); ?> /> <?php esc_html_e( 'Nofollow', 'wd-seo' ); ?></label>
-				<label class="wd-seo-check-inline"><input type="checkbox" name="wd_seo_term[sitemap_exclude]" value="1" <?php checked( $seo['sitemap_exclude'] ); ?> /> <?php esc_html_e( 'Exclude from Sitemap', 'wd-seo' ); ?></label>
+				<div class="wd-seo-checkbox-group">
+					<label class="wd-seo-check"><input type="checkbox" name="wd_seo_term[noindex]" value="1" <?php checked( $seo['noindex'] ); ?> /> <?php esc_html_e( 'Noindex', 'wd-seo' ); ?></label>
+					<label class="wd-seo-check"><input type="checkbox" name="wd_seo_term[nofollow]" value="1" <?php checked( $seo['nofollow'] ); ?> /> <?php esc_html_e( 'Nofollow', 'wd-seo' ); ?></label>
+					<label class="wd-seo-check"><input type="checkbox" name="wd_seo_term[sitemap_exclude]" value="1" <?php checked( $seo['sitemap_exclude'] ); ?> /> <?php esc_html_e( 'Exclude from Sitemap', 'wd-seo' ); ?></label>
+				</div>
 			</td>
 		</tr>
 		<?php

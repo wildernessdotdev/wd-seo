@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap, wp-cli, mcp
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.4.1
+Stable tag: 0.4.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,9 @@ WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev (WD). It
 * `wd_seo_markdown_post_types` — Filter post types exposing Markdown endpoints.
 
 == Changelog ==
+
+= 0.4.2 =
+* Use one consistent left-aligned, wrapping layout for checkbox groups across all settings tabs, with slug pills placed close to their labels.
 
 = 0.4.1 =
 * Added "Include post types" to the AI & llms.txt tab to choose which public post types appear in /llms.txt and /llms-full.txt. Posts and pages remain the default.
