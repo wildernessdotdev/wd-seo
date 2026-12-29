@@ -38,6 +38,8 @@ class WD_SEO_CLI {
 	 *     wp wd-seo site get
 	 *     wp wd-seo site get home_description
 	 *     wp wd-seo site set home_description "Lean WordPress engineering notes."
+	 *     wp wd-seo site get llms_post_types
+	 *     wp wd-seo site set llms_post_types post,page,tpd_recipe
 	 *
 	 * @param array<int, string>    $args       Positional args.
 	 * @param array<string, string> $assoc_args Flag args.
@@ -89,12 +91,34 @@ class WD_SEO_CLI {
 			} else {
 				$val = $raw;
 			}
+			if ( 'llms_post_types' === $key ) {
+				$val = self::validate_llms_post_types( $val );
+			}
 			WD_SEO_Options::update( array( $key => $val ) );
 			WP_CLI::success( "Updated site option '{$key}'." );
 			return;
 		}
 
 		WP_CLI::error( "Unknown site action: {$action}. Use get or set." );
+	}
+
+	/**
+	 * Validate an explicit list of llms post types.
+	 *
+	 * @param array $values Requested post types.
+	 * @return string[]
+	 */
+	private static function validate_llms_post_types( array $values ) {
+		$values = array_values( array_filter( $values, static function ( $v ) {
+			return '' !== $v;
+		} ) );
+		$clean = WD_SEO_Options::sanitize_llms_post_types( $values );
+		foreach ( $values as $v ) {
+			if ( ! is_string( $v ) || ! in_array( trim( $v ), $clean, true ) ) {
+				WP_CLI::error( 'Invalid llms post type: ' . ( is_scalar( $v ) ? (string) $v : wp_json_encode( $v ) ) . '. Available: ' . implode( ', ', array_keys( WD_SEO_Options::get_public_post_types( false ) ) ) );
+			}
+		}
+		return $clean;
 	}
 
 	/**
@@ -439,16 +463,34 @@ class WD_SEO_CLI {
 	 * ## OPTIONS
 	 *
 	 * <action>
-	 * : regenerate or preview.
+	 * : regenerate, preview, or types.
+	 *
+	 * [<types>]
+	 * : With types: comma-separated public post types to include, or none. Omit to show the current selection.
 	 *
 	 * [--full]
 	 * : Preview llms-full.txt instead of llms.txt.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp wd-seo llms types
+	 *     wp wd-seo llms types post,page,tpd_recipe
+	 *     wp wd-seo llms types none
 	 *
 	 * @param array<int, string>    $args       Positional args.
 	 * @param array<string, string> $assoc_args Flag args.
 	 */
 	public function llms( $args, $assoc_args ) {
 		$action = isset( $args[0] ) ? $args[0] : 'preview';
+
+		if ( 'types' === $action ) {
+			if ( isset( $args[1] ) ) {
+				$values = 'none' === $args[1] ? array() : array_map( 'trim', explode( ',', $args[1] ) );
+				WD_SEO_Options::update( array( 'llms_post_types' => self::validate_llms_post_types( $values ) ) );
+			}
+			WP_CLI::line( wp_json_encode( WD_SEO_Options::get( 'llms_post_types' ), JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
 
 		if ( 'regenerate' === $action ) {
 			$stats = WD_SEO_LLMS::regenerate();
@@ -463,7 +505,7 @@ class WD_SEO_CLI {
 			return;
 		}
 
-		WP_CLI::error( "Unknown llms action: {$action}. Use regenerate or preview." );
+		WP_CLI::error( "Unknown llms action: {$action}. Use regenerate, preview, or types." );
 	}
 
 	/**

@@ -1,203 +1,4 @@
-<?php
-/**
- * Clean, native WordPress admin UI for WD SEO (Redirection style benchmark).
- *
- * @package WD_SEO
- */
-
-defined( 'ABSPATH' ) || exit;
-
-/**
- * Settings page, post meta box, and term edit fields.
- */
-class WD_SEO_Admin {
-
-	/**
-	 * Register admin hooks.
-	 */
-	public static function init() {
-		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
-		add_action( 'admin_init', array( __CLASS__, 'handle_settings_save' ) );
-		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
-
-		// Post meta box.
-		add_action( 'add_meta_boxes', array( __CLASS__, 'register_meta_boxes' ) );
-		add_action( 'save_post', array( __CLASS__, 'save_post_meta' ) );
-
-		// Taxonomy term fields.
-		add_action( 'admin_init', array( __CLASS__, 'register_term_hooks' ) );
-
-		// Quick settings link on Plugins screen.
-		add_filter( 'plugin_action_links_' . plugin_basename( WD_SEO_FILE ), array( __CLASS__, 'plugin_action_links' ) );
-	}
-
-	/**
-	 * Add Settings link on Plugins list table.
-	 *
-	 * @param string[] $links Existing links.
-	 * @return string[]
-	 */
-	public static function plugin_action_links( $links ) {
-		$url = admin_url( 'options-general.php?page=wd-seo' );
-		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'wd-seo' ) . '</a>' );
-		return $links;
-	}
-
-	/**
-	 * Register Settings -> WD SEO submenu page.
-	 */
-	public static function register_menu() {
-		add_options_page(
-			__( 'WD SEO', 'wd-seo' ),
-			__( 'SEO', 'wd-seo' ),
-			'manage_options',
-			'wd-seo',
-			array( __CLASS__, 'render_settings_page' )
-		);
-	}
-
-	/**
-	 * Enqueue minimal native CSS/JS only on WD SEO screens and post/term editors.
-	 *
-	 * @param string $hook Current admin screen hook.
-	 */
-	public static function enqueue_assets( $hook ) {
-		$allowed = array( 'settings_page_wd-seo', 'post.php', 'post-new.php', 'term.php', 'edit-tags.php' );
-		if ( ! in_array( $hook, $allowed, true ) ) {
-			return;
-		}
-		// Append file modification times so CDN/browser caches refresh when assets change within a release.
-		$css_ver = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/admin.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		$js_ver  = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/admin.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		wp_enqueue_style( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.css', array(), $css_ver );
-		wp_enqueue_script( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.js', array(), $js_ver );
-		wp_localize_script( 'wd-seo-admin', 'wdSeoTokens', self::token_script_data() );
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-		$is_audit = ( 'settings_page_wd-seo' === $hook && 'audit' === $tab );
-		if ( ! $is_audit ) {
-			return;
-		}
-
-		$audit_js = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/audit.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		wp_enqueue_script( 'wd-seo-audit', WD_SEO_URL . 'assets/audit.js', array(), $audit_js, true );
-		wp_localize_script(
-			'wd-seo-audit',
-			'wdSeoAudit',
-			array(
-				'root'  => esc_url_raw( rest_url( 'wd-seo/v1/audit' ) ),
-				'nonce' => wp_create_nonce( 'wp_rest' ),
-				'i18n'  => array(
-					/* translators: 1: indexed count, 2: total count */
-					'indexedOf'  => __( 'Indexed %1$s of %2$s', 'wd-seo' ),
-					/* translators: %s: total count */
-					'complete'   => __( 'Indexed %s items.', 'wd-seo' ),
-					'rebuild'    => __( 'Rebuild Index', 'wd-seo' ),
-					'rebuilding' => __( 'Rebuilding…', 'wd-seo' ),
-					'failed'     => __( 'Audit index rebuild failed.', 'wd-seo' ),
-				),
-			)
-		);
-
-		if ( ! WD_SEO_PageSpeed::is_enabled() ) {
-			return;
-		}
-		$psi_css = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/pagespeed.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		$psi_js  = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/pagespeed.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		wp_enqueue_style( 'wd-seo-pagespeed', WD_SEO_URL . 'assets/pagespeed.css', array(), $psi_css );
-		wp_enqueue_script( 'wd-seo-pagespeed', WD_SEO_URL . 'assets/pagespeed.js', array(), $psi_js, true );
-		wp_localize_script(
-			'wd-seo-pagespeed',
-			'wdSeoSpeed',
-			array(
-				'root'  => esc_url_raw( rest_url( 'wd-seo/v1/speed' ) ),
-				'nonce' => wp_create_nonce( 'wp_rest' ),
-				'i18n'  => array(
-					'running' => __( 'Running…', 'wd-seo' ),
-					'failed'  => __( 'The PageSpeed run could not be started.', 'wd-seo' ),
-				),
-			)
-		);
-	}
-
-	/**
-	 * Data for the token field component (labels, live separator, preview samples).
-	 *
-	 * @return array<string, mixed>
-	 */
-	private static function token_script_data() {
-		$sep = WD_SEO_Options::get_separator_char();
-		return array(
-			'separator'   => $sep,
-			'sitename'    => html_entity_decode( wp_strip_all_tags( get_bloginfo( 'name' ) ), ENT_QUOTES, 'UTF-8' ),
-			'tagline'     => html_entity_decode( wp_strip_all_tags( get_bloginfo( 'description' ) ), ENT_QUOTES, 'UTF-8' ),
-			'sampleTitle' => __( 'Sample post title', 'wd-seo' ),
-			'sampleTerm'  => __( 'Sample term', 'wd-seo' ),
-			'labels'      => array(
-				'title'    => __( 'Title', 'wd-seo' ),
-				'term'     => __( 'Term', 'wd-seo' ),
-				'sitename' => __( 'Site name', 'wd-seo' ),
-				'tagline'  => __( 'Tagline', 'wd-seo' ),
-				'sep'      => $sep,
-			),
-			'names'       => array(
-				'title'    => __( 'Title', 'wd-seo' ),
-				'term'     => __( 'Term', 'wd-seo' ),
-				'sitename' => __( 'Site name', 'wd-seo' ),
-				'tagline'  => __( 'Tagline', 'wd-seo' ),
-				/* translators: %s: the configured title separator character. */
-				'sep'      => sprintf( __( 'Separator (%s)', 'wd-seo' ), $sep ),
-			),
-			'i18n'        => array(
-				'field'        => __( 'Title template', 'wd-seo' ),
-				'available'    => __( 'Available tokens', 'wd-seo' ),
-				'insert'       => __( 'Insert:', 'wd-seo' ),
-				/* translators: %s: token name. */
-				'insertToken'  => __( 'Insert %s token', 'wd-seo' ),
-				/* translators: %s: token name. */
-				'tokenChip'    => __( '%s token', 'wd-seo' ),
-				'removeHint'   => __( 'Press Backspace or Delete to remove', 'wd-seo' ),
-				/* translators: %s: token name. */
-				'removeToken'  => __( 'Remove %s token', 'wd-seo' ),
-				'preview'      => __( 'Preview:', 'wd-seo' ),
-				'emptyPreview' => __( '(empty)', 'wd-seo' ),
-			),
-		);
-	}
-
-	/**
-	 * Extra attributes that turn a text input into a token field (progressive enhancement).
-	 *
-	 * The input keeps its name and %%token%% value, so saving is unchanged without JS.
-	 *
-	 * @param string[]              $tokens        Supported token names.
-	 * @param string                $label         Accessible label for the editor.
-	 * @param array<string, string> $sample        Sample values for the preview (title or term).
-	 * @param string                $empty_preview Text shown in the preview when the field is empty.
-	 * @return string Escaped attribute string.
-	 */
-	private static function token_attrs( array $tokens, $label, array $sample = array(), $empty_preview = '' ) {
-		$attrs  = ' data-wd-seo-tokens="' . esc_attr( implode( ',', $tokens ) ) . '"';
-		$attrs .= ' data-wd-seo-label="' . esc_attr( $label ) . '"';
-		if ( ! empty( $sample ) ) {
-			$attrs .= ' data-wd-seo-sample="' . esc_attr( (string) wp_json_encode( $sample ) ) . '"';
-		}
-		if ( '' !== $empty_preview ) {
-			$attrs .= ' data-wd-seo-empty-preview="' . esc_attr( $empty_preview ) . '"';
-		}
-		return $attrs;
-	}
-
-	/**
-	 * Register term edit/save hooks for all public taxonomies.
-	 */
-	public static function register_term_hooks() {
-		foreach ( WD_SEO_Options::get_public_taxonomies() as $slug => $tax ) {
-			add_action( "{$slug}_edit_form_fields", array( __CLASS__, 'render_term_fields' ), 20, 2 );
-			add_action( "edited_{$slug}", array( __CLASS__, 'save_term_meta' ), 10, 1 );
-		}
-	}
+[... earlier output omitted: 200 lines, 7953 characters dropped from the start ...]
 
 	/**
 	 * Handle tab-scoped settings POST save.
@@ -274,6 +75,7 @@ class WD_SEO_Admin {
 			$updates['llms_full_enabled']     = ! empty( $raw['llms_full_enabled'] );
 			$updates['markdown_enabled']      = ! empty( $raw['markdown_enabled'] );
 			$updates['llms_cache_enabled']    = ! empty( $raw['llms_cache_enabled'] );
+			$updates['llms_post_types']       = isset( $raw['llms_post_types'] ) && is_array( $raw['llms_post_types'] ) ? WD_SEO_Options::sanitize_llms_post_types( $raw['llms_post_types'] ) : array();
 			$updates['markdown_post_types']   = isset( $raw['markdown_post_types'] ) && is_array( $raw['markdown_post_types'] ) ? $raw['markdown_post_types'] : array();
 			$updates['llms_blockquote']       = isset( $raw['llms_blockquote'] ) ? $raw['llms_blockquote'] : '';
 			$updates['llms_intro']            = isset( $raw['llms_intro'] ) ? $raw['llms_intro'] : '';
@@ -639,6 +441,23 @@ class WD_SEO_Admin {
 					<label><input type="checkbox" name="wd_seo[llms_full_enabled]" value="1" <?php checked( ! empty( $opts['llms_full_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms-full.txt (full Markdown of all published posts and pages)', 'wd-seo' ); ?></label><br />
 					<label><input type="checkbox" name="wd_seo[markdown_enabled]" value="1" <?php checked( ! empty( $opts['markdown_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve Markdown copies (.md URLs, ?format=markdown, Accept: text/markdown)', 'wd-seo' ); ?></label><br />
 					<label><input type="checkbox" name="wd_seo[llms_cache_enabled]" value="1" <?php checked( ! empty( $opts['llms_cache_enabled'] ) ); ?> /> <?php esc_html_e( 'Cache generated llms.txt / llms-full.txt in transients (12 hours, auto-flushed on publish)', 'wd-seo' ); ?></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row" id="wd-seo-llms-post-types-label"><?php esc_html_e( 'Include post types', 'wd-seo' ); ?></th>
+				<td>
+					<fieldset class="wd-seo-llms-types" aria-labelledby="wd-seo-llms-post-types-label" aria-describedby="wd-seo-llms-post-types-help">
+						<?php
+						$llms_pts = WD_SEO_Options::sanitize_llms_post_types( $opts['llms_post_types'] );
+						foreach ( $post_types as $slug => $obj ) :
+							?>
+							<label class="wd-seo-llms-type">
+								<input type="checkbox" name="wd_seo[llms_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $llms_pts, true ) ); ?> />
+								<span><?php echo esc_html( $obj->labels->name ); ?> <code><?php echo esc_html( $slug ); ?></code></span>
+							</label>
+						<?php endforeach; ?>
+					</fieldset>
+					<p class="description" id="wd-seo-llms-post-types-help"><?php esc_html_e( 'Post types included in /llms.txt and /llms-full.txt. Individual Markdown copies are controlled separately below.', 'wd-seo' ); ?></p>
 				</td>
 			</tr>
 			<tr>

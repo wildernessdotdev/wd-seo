@@ -24,6 +24,8 @@ class WD_SEO_LLMS {
 		add_action( 'save_post', array( __CLASS__, 'flush_cache' ) );
 		add_action( 'deleted_post', array( __CLASS__, 'flush_cache' ) );
 		add_action( 'trashed_post', array( __CLASS__, 'flush_cache' ) );
+		add_action( 'update_option_' . WD_SEO_OPTION_KEY, array( __CLASS__, 'flush_cache' ), 10, 0 );
+		add_action( 'add_option_' . WD_SEO_OPTION_KEY, array( __CLASS__, 'flush_cache' ), 10, 0 );
 	}
 
 	/**
@@ -38,8 +40,40 @@ class WD_SEO_LLMS {
 	}
 
 	/**
+	 * Get the public post types included in both llms endpoints.
+	 *
+	 * @return string[]
+	 */
+	public static function get_post_types() {
+		$types = WD_SEO_Options::sanitize_llms_post_types( WD_SEO_Options::get( 'llms_post_types', array( 'post', 'page' ) ) );
+		/**
+		 * Filter the post types included in /llms.txt and /llms-full.txt.
+		 *
+		 * Results are limited to registered public post types, excluding attachments.
+		 *
+		 * @param string[] $types Post type slugs.
+		 */
+		return WD_SEO_Options::sanitize_llms_post_types( apply_filters( 'wd_seo_llms_post_types', $types ) );
+	}
+
+	/**
+	 * Count published items across the given post types.
+	 *
+	 * @param string[] $types Post types.
+	 * @return array<string, int>
+	 */
+	private static function published_counts( array $types ) {
+		$counts = array();
+		foreach ( $types as $type ) {
+			$c               = wp_count_posts( $type );
+			$counts[ $type ] = isset( $c->publish ) ? (int) $c->publish : 0;
+		}
+		return $counts;
+	}
+
+	/**
 	 * Determine whether transient caching should be used for llms endpoints.
-	 * Automatically enables caching on larger sites (> 100 published posts/pages).
+	 * Automatically enables caching on larger sites (> 100 published items of selected types).
 	 *
 	 * @return bool
 	 */
@@ -47,11 +81,7 @@ class WD_SEO_LLMS {
 		if ( (bool) WD_SEO_Options::get( 'llms_cache_enabled', false ) ) {
 			return true;
 		}
-		$post_counts = wp_count_posts( 'post' );
-		$page_counts = wp_count_posts( 'page' );
-		$total       = ( isset( $post_counts->publish ) ? (int) $post_counts->publish : 0 )
-			+ ( isset( $page_counts->publish ) ? (int) $page_counts->publish : 0 );
-		return $total > 100;
+		return array_sum( self::published_counts( self::get_post_types() ) ) > 100;
 	}
 
 	/**
@@ -94,9 +124,102 @@ class WD_SEO_LLMS {
 	 */
 	private static function link_line( WP_Post $post, $desc = null ) {
 		$d   = null === $desc ? WD_SEO_Meta::extract_post_summary( $post ) : $desc;
-		$url = WD_SEO_Options::get( 'markdown_enabled', true ) ? WD_SEO_Markdown::get_md_url( $post ) : (string) get_permalink( $post );
+		$url = self::has_markdown( $post ) ? WD_SEO_Markdown::get_md_url( $post ) : (string) get_permalink( $post );
 		return '- [' . WD_SEO_Meta::clean_post_title( $post ) . '](' . $url . ')' . ( '' !== $d ? ': ' . $d : '' ) . "
 ";
+	}
+
+	/**
+	 * Whether an llms entry should link to a Markdown copy.
+	 * Custom post types fall back to their normal permalink when Markdown is disabled for them.
+	 *
+	 * @param WP_Post $post Post object.
+	 * @return bool
+	 */
+	private static function has_markdown( WP_Post $post ) {
+		if ( ! WD_SEO_Options::get( 'markdown_enabled', true ) ) {
+			return false;
+		}
+		if ( in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+			return true;
+		}
+		return in_array( $post->post_type, (array) WD_SEO_Markdown::get_allowed_post_types(), true );
+	}
+
+	/**
+	 * Find a slug among the types selected for llms output.
+	 *
+	 * @param string   $slug  Post slug or path.
+	 * @param string[] $types Selected post types.
+	 * @return WP_Post|null
+	 */
+	private static function find_selected( $slug, array $types ) {
+		$p = WD_SEO_Markdown::find_by_slug( $slug );
+		if ( $p instanceof WP_Post && in_array( $p->post_type, $types, true ) ) {
+			return $p;
+		}
+		$md_types = (array) WD_SEO_Markdown::get_allowed_post_types();
+		foreach ( array_diff( $types, $md_types ) as $type ) {
+			$found = get_page_by_path( $slug, OBJECT, $type );
+			if ( $found instanceof WP_Post && 'publish' === $found->post_status && ! post_password_required( $found ) ) {
+				return $found;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Query recent published items of one custom post type.
+	 *
+	 * @param string $type  Post type.
+	 * @param int    $limit Maximum items.
+	 * @return WP_Post[]
+	 */
+	private static function get_published_custom( $type, $limit ) {
+		if ( $limit < 1 || '' === $type ) {
+			return array();
+		}
+		return get_posts(
+			array(
+				'post_type'              => $type,
+				'post_status'            => 'publish',
+				'posts_per_page'         => (int) $limit,
+				'orderby'                => 'date',
+				'order'                  => 'DESC',
+				'has_password'           => false,
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+			)
+		);
+	}
+
+	/**
+	 * Share a limited number of items fairly across post types.
+	 *
+	 * @param array<string, int> $available Available items per type.
+	 * @param int                $limit     Total items allowed.
+	 * @return array<string, int>
+	 */
+	private static function share_limit( array $available, $limit ) {
+		$share = array_fill_keys( array_keys( $available ), 0 );
+		while ( $limit > 0 ) {
+			$added = false;
+			foreach ( $available as $type => $count ) {
+				if ( $share[ $type ] < $count ) {
+					++$share[ $type ];
+					--$limit;
+					$added = true;
+					if ( 0 === $limit ) {
+						break;
+					}
+				}
+			}
+			if ( ! $added ) {
+				break;
+			}
+		}
+		return $share;
 	}
 
 	/**
@@ -158,10 +281,11 @@ class WD_SEO_LLMS {
 		}
 
 		$max_items   = max( 1, (int) apply_filters( 'wd_seo_llms_max_items', (int) WD_SEO_Options::get( 'llms_max_items', 500 ) ) );
-		$posts       = self::get_published_posts( $max_items );
-		$pages       = self::get_published_pages( $max_items );
-		$post_counts = wp_count_posts( 'post' );
-		$total_posts = isset( $post_counts->publish ) ? (int) $post_counts->publish : count( $posts );
+		$types       = self::get_post_types();
+		$posts       = in_array( 'post', $types, true ) ? self::get_published_posts( $max_items ) : array();
+		$pages       = in_array( 'page', $types, true ) ? self::get_published_pages( $max_items ) : array();
+		$counts      = self::published_counts( $types );
+		$total_posts = isset( $counts['post'] ) ? $counts['post'] : 0;
 		$blockquote = trim( (string) WD_SEO_Options::get( 'llms_blockquote', '' ) );
 		if ( '' === $blockquote ) {
 			$blockquote = html_entity_decode( wp_strip_all_tags( get_bloginfo( 'description' ) ), ENT_QUOTES, 'UTF-8' );
@@ -253,7 +377,7 @@ class WD_SEO_LLMS {
 				$parts = array_map( 'trim', explode( '|', $line, 2 ) );
 				$slug  = $parts[0];
 				$desc  = isset( $parts[1] ) && '' !== $parts[1] ? $parts[1] : null;
-				$p     = WD_SEO_Markdown::find_by_slug( $slug );
+				$p     = self::find_selected( $slug, $types );
 				if ( $p instanceof WP_Post ) {
 					if ( null !== $desc ) {
 						$desc = str_replace( '%%permalink%%', (string) get_permalink( $p ), $desc );
@@ -344,6 +468,30 @@ class WD_SEO_LLMS {
 " . $page_lines;
 		}
 
+		// Custom post type sections, in the order selected.
+		$custom_notes = '';
+		$listed_map   = array_fill_keys( $listed, true );
+		foreach ( array_diff( $types, array( 'post', 'page' ) ) as $type ) {
+			$type_obj   = get_post_type_object( $type );
+			$heading    = $type_obj ? wp_strip_all_tags( $type_obj->labels->name ) : $type;
+			$custom     = self::get_published_custom( $type, $max_items );
+			$custom_txt = '';
+			foreach ( $custom as $p ) {
+				if ( isset( $listed_map[ $p->ID ] ) ) {
+					continue;
+				}
+				$custom_txt           .= self::link_line( $p );
+				$listed_map[ $p->ID ]  = true;
+			}
+			if ( '' !== $custom_txt ) {
+				$out .= "\n## " . $heading . "\n\n" . $custom_txt;
+			}
+			$total_custom = isset( $counts[ $type ] ) ? $counts[ $type ] : 0;
+			if ( $total_custom > $max_items ) {
+				$custom_notes .= "\n_Showing the most recent " . number_format_i18n( $max_items ) . ' of ' . number_format_i18n( $total_custom ) . ' published ' . $heading . ' items. See ' . home_url( (string) WD_SEO_Options::get( 'llms_sitemap_path', '/sitemap_index.xml' ) ) . " for the complete archive._\n";
+			}
+		}
+
 		/**
 		 * Filter structured plugin documentation links to include in /llms.txt.
 		 *
@@ -409,6 +557,8 @@ class WD_SEO_LLMS {
 			$out .= "\n_Showing the most recent " . number_format_i18n( $max_items ) . ' of ' . number_format_i18n( $total_posts ) . ' published posts. See ' . home_url( (string) WD_SEO_Options::get( 'llms_sitemap_path', '/sitemap_index.xml' ) ) . ' or ' . rest_url( 'wp/v2/posts' ) . " for the complete archive._\n";
 		}
 
+		$out .= $custom_notes;
+
 		// Optional section.
 		$optional_raw = trim( (string) WD_SEO_Options::get( 'llms_optional_links', '' ) );
 		if ( '' !== $optional_raw ) {
@@ -457,10 +607,10 @@ class WD_SEO_LLMS {
 		}
 
 		$max_items   = max( 1, (int) apply_filters( 'wd_seo_llms_full_max_items', (int) WD_SEO_Options::get( 'llms_full_max_items', 50 ) ) );
-		$post_counts = wp_count_posts( 'post' );
-		$page_counts = wp_count_posts( 'page' );
-		$total_all   = ( isset( $post_counts->publish ) ? (int) $post_counts->publish : 0 )
-			+ ( isset( $page_counts->publish ) ? (int) $page_counts->publish : 0 );
+		$types     = self::get_post_types();
+		$counts    = self::published_counts( $types );
+		$total_all = array_sum( $counts );
+		$custom    = array_values( array_diff( $types, array( 'post', 'page' ) ) );
 
 		$out  = '# ' . get_bloginfo( 'name' ) . ": full text
 
@@ -480,31 +630,100 @@ class WD_SEO_LLMS {
 ";
 		}
 
-		$items    = array();
-		$start    = WD_SEO_Markdown::find_by_slug( 'start-here' );
-		$front_id = (int) get_option( 'page_on_front' );
+		if ( empty( $custom ) ) {
+			$items    = array();
+			$start    = self::find_selected( 'start-here', $types );
+			$front_id = (int) get_option( 'page_on_front' );
 
-		if ( $start instanceof WP_Post ) {
-			$items[] = $start;
-		}
-		foreach ( self::get_published_pages( $max_items ) as $p ) {
-			if ( $start instanceof WP_Post && $p->ID === $start->ID ) {
-				continue;
+			if ( $start instanceof WP_Post ) {
+				$items[] = $start;
 			}
-			if ( $p->ID === $front_id ) {
-				array_unshift( $items, $p );
-				continue;
-			}
-			$items[] = $p;
-		}
-		$remaining = max( 0, $max_items - count( $items ) );
-		if ( $remaining > 0 ) {
-			foreach ( array_reverse( self::get_published_posts( $remaining ) ) as $p ) {
+			foreach ( in_array( 'page', $types, true ) ? self::get_published_pages( $max_items ) : array() as $p ) {
+				if ( $start instanceof WP_Post && $p->ID === $start->ID ) {
+					continue;
+				}
+				if ( $p->ID === $front_id ) {
+					array_unshift( $items, $p );
+					continue;
+				}
 				$items[] = $p;
 			}
-		}
-		if ( count( $items ) > $max_items ) {
-			$items = array_slice( $items, 0, $max_items );
+			$remaining = max( 0, $max_items - count( $items ) );
+			if ( $remaining > 0 && in_array( 'post', $types, true ) ) {
+				foreach ( array_reverse( self::get_published_posts( $remaining ) ) as $p ) {
+					$items[] = $p;
+				}
+			}
+			if ( count( $items ) > $max_items ) {
+				$items = array_slice( $items, 0, $max_items );
+			}
+
+		} else {
+			// Include custom post types by sharing the total limit across all selected types.
+			$items    = array();
+			$groups   = array();
+			$share    = self::share_limit( $counts, $max_items );
+			$front_id = (int) get_option( 'page_on_front' );
+			$start    = self::find_selected( 'start-here', $types );
+			$front    = $front_id && in_array( 'page', $types, true ) ? get_post( $front_id ) : null;
+
+			foreach ( array_merge( array( 'page', 'post' ), $custom ) as $type ) {
+				$limit = isset( $share[ $type ] ) ? (int) $share[ $type ] : 0;
+				if ( $limit < 1 ) {
+					continue;
+				}
+				$group = array();
+				$add   = static function ( $candidate ) use ( &$group, $type, $limit ) {
+					if ( $candidate instanceof WP_Post && $candidate->post_type === $type && 'publish' === $candidate->post_status && count( $group ) < $limit ) {
+						foreach ( $group as $existing ) {
+							if ( $existing->ID === $candidate->ID ) {
+								return;
+							}
+						}
+						$group[] = $candidate;
+					}
+				};
+				if ( 'page' === $type ) {
+					$add( $front );
+				}
+				$add( $start );
+				if ( 'page' === $type ) {
+					$fetched = self::get_published_pages( $limit );
+				} elseif ( 'post' === $type ) {
+					$fetched = self::get_published_posts( $limit );
+				} else {
+					$fetched = self::get_published_custom( $type, $limit );
+				}
+				foreach ( $fetched as $candidate ) {
+					$add( $candidate );
+				}
+				$groups[ $type ] = $group;
+			}
+
+			$pinned = array();
+			foreach ( array( $front, $start ) as $pin ) {
+				if ( ! ( $pin instanceof WP_Post ) ) {
+					continue;
+				}
+				foreach ( $groups as $type => $group ) {
+					foreach ( $group as $key => $candidate ) {
+						if ( $candidate->ID === $pin->ID ) {
+							$pinned[ $pin->ID ] = $candidate;
+							unset( $groups[ $type ][ $key ] );
+						}
+					}
+				}
+			}
+			$items = array_values( $pinned );
+			foreach ( $groups as $type => $group ) {
+				$group = array_values( $group );
+				if ( 'post' === $type ) {
+					$group = array_reverse( $group );
+				}
+				foreach ( $group as $candidate ) {
+					$items[] = $candidate;
+				}
+			}
 		}
 
 		foreach ( $items as $p ) {
@@ -520,15 +739,17 @@ class WD_SEO_LLMS {
 ";
 			$out .= 'URL: ' . get_permalink( $p ) . "  
 ";
-			$out .= 'Markdown: ' . WD_SEO_Markdown::get_md_url( $p ) . "
+			if ( in_array( $p->post_type, array( 'post', 'page' ), true ) || self::has_markdown( $p ) ) {
+				$out .= 'Markdown: ' . WD_SEO_Markdown::get_md_url( $p ) . "
 
 ";
+			}
 			$out .= $body . "
 ";
 		}
 
 		if ( $total_all > $max_items ) {
-			$out .= "\n---\n\n_Showing " . number_format_i18n( count( $items ) ) . ' of ' . number_format_i18n( $total_all ) . ' published posts and pages. Request individual .md URLs or ' . rest_url( 'wp/v2/posts' ) . " for the rest._\n";
+			$out .= "\n---\n\n_Showing " . number_format_i18n( count( $items ) ) . ' of ' . number_format_i18n( $total_all ) . ( empty( $custom ) ? ' published posts and pages.' : ' published items.' ) . ' Request individual .md URLs or ' . rest_url( 'wp/v2/posts' ) . " for the rest._\n";
 		}
 
 		/**

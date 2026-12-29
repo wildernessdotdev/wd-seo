@@ -50,9 +50,16 @@ wp wd-seo sitemap exclude taxonomy post_format
 wp wd-seo llms regenerate
 wp wd-seo llms preview
 wp wd-seo llms preview --full
+wp wd-seo llms types
+wp wd-seo llms types post,page,tpd_recipe
+wp wd-seo llms types none
+wp wd-seo site get llms_post_types
+wp wd-seo site set llms_post_types post,page,tpd_recipe
 wp wd-seo markdown preview let-the-ai-drive-wp-cli
 wp wd-seo markdown preview 41
 ```
+
+`llms_post_types` controls both `/llms.txt` and `/llms-full.txt`. It accepts registered public post types except attachments, defaults to posts and pages, and can be empty. Saving it clears both llms caches. Default limits remain 500 items per type for `/llms.txt` and 50 items total for `/llms-full.txt`; when custom post types are included, the full-text limit is shared across the selected types. Individual `.md` copies remain controlled independently by `markdown_post_types` and `wd_seo_markdown_post_types`. Custom types without Markdown copies link to their normal permalinks.
 
 ### PageSpeed scores
 
@@ -80,7 +87,7 @@ Category: `wd-seo`. Every ability includes typed JSON input/output schemas, capa
 | Ability | Mode | Capability | Purpose |
 |---|---|---|---|
 | `wd-seo/get-site-settings` | readonly | `manage_options` | Read all or one site option |
-| `wd-seo/update-site-settings` | write | `manage_options` | Update global WD SEO options |
+| `wd-seo/update-site-settings` | write | `manage_options` | Update global WD SEO options, including `llms_post_types` |
 | `wd-seo/get-post-seo` | readonly | `edit_post` | Read post meta + resolved title/description |
 | `wd-seo/update-post-seo` | write | `edit_post` | Update post SEO fields |
 | `wd-seo/get-term-seo` | readonly | `manage_categories` | Read term meta + resolved title/description |
@@ -147,6 +154,7 @@ add_filter( 'wd_seo_llms_links', function ( $links ) {
 ```
 
 Additional hooks:
+- `wd_seo_llms_post_types` — Change which public post types appear in `/llms.txt` and `/llms-full.txt`.
 - `wd_seo_llms_intro_links` — Append bullet lines under "How to read this site as an agent".
 - `wd_seo_llms_sections` — Append custom `array( 'heading' => '## ...', 'lines' => array( '- ...' ) )` sections.
 - `wd_seo_llms_full_intro` — Prepend extra intro lines in `/llms-full.txt`.

@@ -82,6 +82,7 @@ class WD_SEO_Options {
 			'llms_full_enabled'     => true,
 			'markdown_enabled'      => true,
 			'markdown_post_types'   => array( 'post', 'page' ),
+			'llms_post_types'       => array( 'post', 'page' ),
 			'llms_cache_enabled'    => false,
 			'llms_max_items'        => 500,
 			'llms_full_max_items'   => 50,
@@ -165,6 +166,51 @@ class WD_SEO_Options {
 			unset( $types['attachment'] );
 		}
 		return $types;
+	}
+
+	/**
+	 * Keep only registered public post types other than attachments.
+	 *
+	 * @param mixed $values Array or comma-separated list of post type slugs.
+	 * @return string[]
+	 */
+	public static function sanitize_llms_post_types( $values ) {
+		if ( is_string( $values ) ) {
+			$values = explode( ',', $values );
+		}
+		if ( ! is_array( $values ) ) {
+			return array();
+		}
+		$public = self::get_public_post_types( false );
+		$out    = array();
+		foreach ( $values as $value ) {
+			if ( ! is_string( $value ) ) {
+				continue;
+			}
+			$value = trim( $value );
+			if ( isset( $public[ $value ] ) && ! in_array( $value, $out, true ) ) {
+				$out[] = $value;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * JSON schema for the llms.txt post type selection.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function llms_post_types_schema() {
+		return array(
+			'type'        => 'array',
+			'description' => 'Public post types included in /llms.txt and /llms-full.txt. Defaults to post and page; other types must be selected. Attachments are excluded. An empty array includes no automatic content.',
+			'items'       => array(
+				'type' => 'string',
+				'enum' => array_values( array_keys( self::get_public_post_types( false ) ) ),
+			),
+			'uniqueItems' => true,
+			'default'     => array( 'post', 'page' ),
+		);
 	}
 
 	/**
@@ -284,6 +330,7 @@ class WD_SEO_Options {
 		$out['llms_category_groups']  = isset( $input['llms_category_groups'] ) ? trim( (string) wp_unslash( $input['llms_category_groups'] ) ) : '';
 		$out['llms_optional_links']   = isset( $input['llms_optional_links'] ) ? trim( (string) wp_unslash( $input['llms_optional_links'] ) ) : '';
 		$out['llms_sitemap_path']     = isset( $input['llms_sitemap_path'] ) ? sanitize_text_field( $input['llms_sitemap_path'] ) : '/sitemap_index.xml';
+		$out['llms_post_types']       = array_key_exists( 'llms_post_types', $input ) ? self::sanitize_llms_post_types( $input['llms_post_types'] ) : array( 'post', 'page' );
 		$out['llms_max_items']        = isset( $input['llms_max_items'] ) ? max( 1, min( 5000, absint( $input['llms_max_items'] ) ) ) : 500;
 		$out['llms_full_max_items']   = isset( $input['llms_full_max_items'] ) ? max( 1, min( 1000, absint( $input['llms_full_max_items'] ) ) ) : 50;
 

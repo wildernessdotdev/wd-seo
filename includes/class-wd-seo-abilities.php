@@ -83,7 +83,12 @@ class WD_SEO_Abilities {
 					),
 					'additionalProperties' => false,
 				),
-				'output_schema'       => array( 'type' => 'object' ),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'llms_post_types' => WD_SEO_Options::llms_post_types_schema(),
+					),
+				),
 				'execute_callback'    => function ( $input = array() ) {
 					$all = WD_SEO_Options::get_all();
 					if ( is_array( $input ) && ! empty( $input['key'] ) ) {
@@ -115,6 +120,9 @@ class WD_SEO_Abilities {
 						'settings' => array(
 							'type'        => 'object',
 							'description' => 'Key/value pairs of WD SEO options to update.',
+							'properties'  => array(
+								'llms_post_types' => WD_SEO_Options::llms_post_types_schema(),
+							),
 						),
 					),
 					'required'   => array( 'settings' ),
@@ -123,6 +131,19 @@ class WD_SEO_Abilities {
 				'execute_callback'    => function ( $input ) {
 					if ( empty( $input['settings'] ) || ! is_array( $input['settings'] ) ) {
 						return new WP_Error( 'wd_seo_invalid_input', 'Settings object is required.' );
+					}
+					if ( array_key_exists( 'llms_post_types', $input['settings'] ) ) {
+						$types = $input['settings']['llms_post_types'];
+						if ( ! is_array( $types ) || ! array_is_list( $types ) ) {
+							return new WP_Error( 'wd_seo_invalid_post_types', 'llms_post_types must be a list of public post type slugs.' );
+						}
+						$clean = WD_SEO_Options::sanitize_llms_post_types( $types );
+						foreach ( $types as $type ) {
+							if ( ! is_string( $type ) || ! in_array( $type, $clean, true ) ) {
+								return new WP_Error( 'wd_seo_invalid_post_types', 'llms_post_types may contain only registered public post types other than attachments.' );
+							}
+						}
+						$input['settings']['llms_post_types'] = $clean;
 					}
 					return WD_SEO_Options::update( $input['settings'] );
 				},
