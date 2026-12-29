@@ -422,7 +422,7 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Archive Robots Defaults', 'wd-seo' ); ?></th>
 				<td>
-					<fieldset class="wd-seo-checkbox-group">
+					<fieldset class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked">
 						<label><input type="checkbox" name="wd_seo[noindex_search]" value="1" <?php checked( ! empty( $opts['noindex_search'] ) ); ?> /> <?php esc_html_e( 'Noindex search results', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[noindex_author]" value="1" <?php checked( ! empty( $opts['noindex_author'] ) ); ?> /> <?php esc_html_e( 'Noindex author archives', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[noindex_date]" value="1" <?php checked( ! empty( $opts['noindex_date'] ) ); ?> /> <?php esc_html_e( 'Noindex date archives', 'wd-seo' ); ?></label>
@@ -453,12 +453,14 @@ class WD_SEO_Admin {
 				<tr>
 					<th scope="row"><?php echo esc_html( $obj->labels->name ); ?> (<code><?php echo esc_html( $slug ); ?></code>)</th>
 					<td>
-						<input type="text" class="regular-text wd-seo-template-input" name="wd_seo[post_type_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $pt_tpls[ $slug ] ) ? $pt_tpls[ $slug ] : '%%title%% %%sep%% %%sitename%%' ); ?>"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), sprintf( /* translators: %s: post type label. */ __( '%s title template', 'wd-seo' ), $obj->labels->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
-						<div class="wd-seo-checkbox-group wd-seo-checkbox-group--below">
-							<label class="wd-seo-check">
-								<input type="checkbox" name="wd_seo[noindex_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_pts, true ) ); ?> />
-								<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
-							</label>
+						<div class="wd-seo-template-row">
+							<input type="text" class="regular-text wd-seo-template-input" name="wd_seo[post_type_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $pt_tpls[ $slug ] ) ? $pt_tpls[ $slug ] : '%%title%% %%sep%% %%sitename%%' ); ?>"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), sprintf( /* translators: %s: post type label. */ __( '%s title template', 'wd-seo' ), $obj->labels->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
+							<div class="wd-seo-checkbox-group wd-seo-checkbox-group--beside">
+								<label class="wd-seo-check">
+									<input type="checkbox" name="wd_seo[noindex_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_pts, true ) ); ?> />
+									<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
+								</label>
+							</div>
 						</div>
 					</td>
 				</tr>
@@ -472,12 +474,14 @@ class WD_SEO_Admin {
 				<tr>
 					<th scope="row"><?php echo esc_html( $obj->labels->name ); ?> (<code><?php echo esc_html( $slug ); ?></code>)</th>
 					<td>
-						<input type="text" class="regular-text wd-seo-template-input" name="wd_seo[taxonomy_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $tax_tpls[ $slug ] ) ? $tax_tpls[ $slug ] : '%%term%% %%sep%% %%sitename%%' ); ?>"<?php echo self::token_attrs( array( 'term', 'sep', 'sitename', 'tagline' ), sprintf( /* translators: %s: taxonomy label. */ __( '%s title template', 'wd-seo' ), $obj->labels->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
-						<div class="wd-seo-checkbox-group wd-seo-checkbox-group--below">
-							<label class="wd-seo-check">
-								<input type="checkbox" name="wd_seo[noindex_taxonomies][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_tx, true ) ); ?> />
-								<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
-							</label>
+						<div class="wd-seo-template-row">
+							<input type="text" class="regular-text wd-seo-template-input" name="wd_seo[taxonomy_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $tax_tpls[ $slug ] ) ? $tax_tpls[ $slug ] : '%%term%% %%sep%% %%sitename%%' ); ?>"<?php echo self::token_attrs( array( 'term', 'sep', 'sitename', 'tagline' ), sprintf( /* translators: %s: taxonomy label. */ __( '%s title template', 'wd-seo' ), $obj->labels->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
+							<div class="wd-seo-checkbox-group wd-seo-checkbox-group--beside">
+								<label class="wd-seo-check">
+									<input type="checkbox" name="wd_seo[noindex_taxonomies][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_tx, true ) ); ?> />
+									<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
+								</label>
+							</div>
 						</div>
 					</td>
 				</tr>
@@ -498,7 +502,7 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Social Meta Tags', 'wd-seo' ); ?></th>
 				<td>
-					<div class="wd-seo-checkbox-group">
+					<div class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked">
 						<label><input type="checkbox" name="wd_seo[og_enabled]" value="1" <?php checked( ! empty( $opts['og_enabled'] ) ); ?> /> <?php esc_html_e( 'Output Open Graph tags', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[twitter_enabled]" value="1" <?php checked( ! empty( $opts['twitter_enabled'] ) ); ?> /> <?php esc_html_e( 'Output X / Twitter card tags', 'wd-seo' ); ?></label>
 					</div>
@@ -530,7 +534,7 @@ class WD_SEO_Admin {
 		<table class="form-table" role="presentation">
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Structured Data', 'wd-seo' ); ?></th>
-				<td><div class="wd-seo-checkbox-group"><label><input type="checkbox" name="wd_seo[schema_enabled]" value="1" <?php checked( ! empty( $opts['schema_enabled'] ) ); ?> /> <?php esc_html_e( 'Output lean JSON-LD @graph (WebSite, Organization/Person, WebPage, Article, BreadcrumbList)', 'wd-seo' ); ?></label></div></td>
+				<td><div class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked"><label><input type="checkbox" name="wd_seo[schema_enabled]" value="1" <?php checked( ! empty( $opts['schema_enabled'] ) ); ?> /> <?php esc_html_e( 'Output lean JSON-LD @graph (WebSite, Organization/Person, WebPage, Article, BreadcrumbList)', 'wd-seo' ); ?></label></div></td>
 			</tr>
 			<tr>
 				<th scope="row"><label for="wd_seo_schema_type"><?php esc_html_e( 'Publisher Type', 'wd-seo' ); ?></label></th>
@@ -580,7 +584,7 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'XML Sitemap', 'wd-seo' ); ?></th>
 				<td>
-					<div class="wd-seo-checkbox-group">
+					<div class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked">
 						<label><input type="checkbox" name="wd_seo[sitemap_enabled]" value="1" <?php checked( ! empty( $opts['sitemap_enabled'] ) ); ?> /> <?php esc_html_e( 'Enable WordPress core XML sitemap (filtered by this plugin)', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[sitemap_index_alias]" value="1" <?php checked( ! empty( $opts['sitemap_index_alias'] ) ); ?> /> <?php esc_html_e( 'Redirect /sitemap_index.xml to /wp-sitemap.xml (301)', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[sitemap_exclude_users]" value="1" <?php checked( ! empty( $opts['sitemap_exclude_users'] ) ); ?> /> <?php esc_html_e( 'Exclude author/user sitemaps', 'wd-seo' ); ?></label>
@@ -648,7 +652,7 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'AI Endpoints', 'wd-seo' ); ?></th>
 				<td>
-					<div class="wd-seo-checkbox-group">
+					<div class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked">
 						<label><input type="checkbox" name="wd_seo[llms_enabled]" value="1" <?php checked( ! empty( $opts['llms_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms.txt and advertise via Link / <link rel="describedby">', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[llms_full_enabled]" value="1" <?php checked( ! empty( $opts['llms_full_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms-full.txt (full Markdown of all published posts and pages)', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[markdown_enabled]" value="1" <?php checked( ! empty( $opts['markdown_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve Markdown copies (.md URLs, ?format=markdown, Accept: text/markdown)', 'wd-seo' ); ?></label>
@@ -855,7 +859,7 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'PageSpeed scores', 'wd-seo' ); ?></th>
 				<td>
-					<div class="wd-seo-checkbox-group">
+					<div class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked">
 						<label><input type="checkbox" name="wd_seo[pagespeed_enabled]" value="1" <?php checked( $enabled ); ?> /> <?php esc_html_e( 'Enable PageSpeed Insights scores', 'wd-seo' ); ?></label>
 					</div>
 					<p class="description"><?php esc_html_e( 'Optional. Off by default. When off, no scheduled checks run and no scores are shown.', 'wd-seo' ); ?></p>

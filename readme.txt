@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap, wp-cli, mcp
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.4.2
+Stable tag: 0.4.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,10 @@ WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev (WD). It
 * `wd_seo_markdown_post_types` — Filter post types exposing Markdown endpoints.
 
 == Changelog ==
+
+= 0.4.3 =
+* Stack checkbox groups with long, sentence-style labels one per line on every settings tab; short post type and taxonomy pickers remain inline rows.
+* Move Titles & Meta "Default noindex" checkboxes back beside their template fields, vertically centered with the input.
 
 = 0.4.2 =
 * Use one consistent left-aligned, wrapping layout for checkbox groups across all settings tabs, with slug pills placed close to their labels.
