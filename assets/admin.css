@@ -339,3 +339,31 @@ td > .wd-seo-token-wrap + .wd-seo-check-inline {
 	background: #fff;
 	color: #135e96;
 }
+
+/* API key field */
+.wd-seo-key-row {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.wd-seo-key-row input[type="password"] {
+	margin: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.wd-seo-key-remove {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	line-height: 1.4;
+}
+
+.wd-seo-key-row .wd-seo-key-remove input[type="checkbox"] {
+	margin: 0;
+	flex: none;
+}

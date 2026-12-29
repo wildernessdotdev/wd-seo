@@ -181,6 +181,23 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
+	 * Masked placeholder for a saved API key. Only the last four characters are exposed.
+	 *
+	 * @return string
+	 */
+	public static function masked_api_key() {
+		$key = (string) get_option( self::KEY_OPTION, '' );
+		if ( '' === $key ) {
+			return '';
+		}
+		$mask = '••••••••••••';
+		if ( strlen( $key ) <= 4 ) {
+			return $mask;
+		}
+		return $mask . substr( $key, -4 );
+	}
+
+	/**
 	 * Store or clear the API key. Never returned to markup.
 	 *
 	 * @param string $key   New key, empty to leave unchanged.

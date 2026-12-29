@@ -146,17 +146,6 @@
 	margin: 0 0 8px;
 }
 
-.wd-seo-key-saved {
-	display: inline-block;
-	margin-left: 8px;
-	padding: 1px 8px;
-	border-radius: 10px;
-	background: #edfaef;
-	color: #007017;
-	font-size: 12px;
-	font-weight: 600;
-}
-
 @media (max-width: 782px) {
 	.wd-seo-speed-strategies {
 		grid-template-columns: 1fr;

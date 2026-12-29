@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap, wp-cli, mcp
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.3.1
+Stable tag: 0.3.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,10 @@ WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev (WD). It
 * `wd_seo_markdown_post_types` — Filter post types exposing Markdown endpoints.
 
 == Changelog ==
+
+= 0.3.2 =
+* Show a saved PageSpeed API key as a masked placeholder with its last four characters, and remove the separate Saved label.
+* Align the Remove saved key checkbox on the same row as the API key field, wrapping on narrow screens.
 
 = 0.3.1 =
 * PageSpeed tracking is limited to the homepage, mobile and desktop. The URL list setting was removed.

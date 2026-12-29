@@ -764,12 +764,18 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><label for="wd_seo_pagespeed_key"><?php esc_html_e( 'API key', 'wd-seo' ); ?></label></th>
 				<td>
-					<input type="password" id="wd_seo_pagespeed_key" name="wd_seo_pagespeed_key" class="regular-text" value="" autocomplete="new-password" />
-					<?php if ( WD_SEO_PageSpeed::has_api_key() ) : ?>
-						<span class="wd-seo-key-saved"><?php esc_html_e( 'Saved', 'wd-seo' ); ?></span>
-						<label class="wd-seo-check-inline"><input type="checkbox" name="wd_seo_pagespeed_key_clear" value="1" /> <?php esc_html_e( 'Remove saved key', 'wd-seo' ); ?></label>
-					<?php endif; ?>
-					<p class="description"><?php esc_html_e( 'Optional. Keyless requests share Google\'s quota and are often rate limited.', 'wd-seo' ); ?> <a href="https://developers.google.com/speed/docs/insights/v5/get-started#APIKey" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get a free API key', 'wd-seo' ); ?></a></p>
+					<?php
+					$has_key     = WD_SEO_PageSpeed::has_api_key();
+					$placeholder = $has_key ? WD_SEO_PageSpeed::masked_api_key() : '';
+					?>
+					<div class="wd-seo-key-row">
+						<input type="password" id="wd_seo_pagespeed_key" name="wd_seo_pagespeed_key" class="regular-text" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( $placeholder ); ?>" aria-describedby="<?php echo $has_key ? 'wd-seo-key-status wd-seo-key-help' : 'wd-seo-key-help'; ?>" />
+						<?php if ( $has_key ) : ?>
+							<span id="wd-seo-key-status" class="screen-reader-text"><?php esc_html_e( 'A key is saved.', 'wd-seo' ); ?></span>
+							<label class="wd-seo-key-remove"><input type="checkbox" name="wd_seo_pagespeed_key_clear" value="1" /> <?php esc_html_e( 'Remove saved key', 'wd-seo' ); ?></label>
+						<?php endif; ?>
+					</div>
+					<p class="description" id="wd-seo-key-help"><?php esc_html_e( 'Optional. Keyless requests share Google\'s quota and are often rate limited.', 'wd-seo' ); ?> <a href="https://developers.google.com/speed/docs/insights/v5/get-started#APIKey" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get a free API key', 'wd-seo' ); ?></a></p>
 				</td>
 			</tr>
 		</table>
