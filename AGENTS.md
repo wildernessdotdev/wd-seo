@@ -62,13 +62,14 @@ wp wd-seo speed run https://example.com/ --strategy=desktop
 
 speed status returns JSON with enabled, schedule, whether an API key is saved, next scheduled run, and latest mobile/desktop results. speed run calls PageSpeed Insights and stores compact scores. Omit the URL to use the homepage. Pass a URL for an ad-hoc run. Scheduled checks cover only the homepage, mobile and desktop. The feature is optional and off by default.
 
-### SEO Audit (JSON)
+### SEO Audit (Indexed)
 ```bash
 wp wd-seo audit
-wp wd-seo audit --post-type=post,page
-wp wd-seo audit --format=summary
+wp wd-seo audit --rebuild
+wp wd-seo audit --rebuild --batch-size=150 --format=summary
+wp wd-seo audit --post-type=post,page --limit=50
 ```
-Returns JSON with `summary`, `missing_titles`, `missing_descriptions`, `duplicate_titles`, `duplicate_descriptions`, and `noindex_posts`.
+Reads from the stored `{prefix}wd_seo_index` table (updated incrementally on post/term saves and rebuilt in batches via `--rebuild`, WP-Cron, or the Audit tab UI). Returns JSON with `index`, `summary`, `missing_titles`, `missing_descriptions`, `duplicate_titles`, `duplicate_descriptions`, and `noindex_posts`.
 
 ---
 
@@ -89,7 +90,8 @@ Category: `wd-seo`. Every ability includes typed JSON input/output schemas, capa
 | `wd-seo/preview-llms` | readonly | `edit_posts` | Preview `/llms.txt` or `/llms-full.txt` (`{ "full": true }`) |
 | `wd-seo/regenerate-llms` | write | `manage_options` | Flush and regenerate llms caches |
 | `wd-seo/preview-markdown` | readonly | `edit_posts` | Preview Markdown by `post_id` or `slug` |
-| `wd-seo/audit` | readonly | `edit_posts` | Run missing/duplicate title & description audit |
+| `wd-seo/audit` | readonly | `edit_posts` | Read stored missing/duplicate title & description audit from the SEO index |
+| `wd-seo/audit-rebuild` | write | `manage_options` | Queue (`mode: "queue"`) or run (`mode: "sync"`) a batched audit index rebuild |
 | `wd-seo/speed-status` | readonly | `manage_options` | Read stored PageSpeed scores and schedule |
 | `wd-seo/speed-run` | write | `manage_options` | Run PageSpeed Insights and store compact scores |
 

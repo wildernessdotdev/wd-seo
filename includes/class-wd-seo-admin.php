@@ -73,13 +73,34 @@ class WD_SEO_Admin {
 		wp_enqueue_script( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.js', array(), $js_ver );
 		wp_localize_script( 'wd-seo-admin', 'wdSeoTokens', self::token_script_data() );
 
-		if ( ! WD_SEO_PageSpeed::is_enabled() ) {
-			return;
-		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		$is_audit = ( 'settings_page_wd-seo' === $hook && 'audit' === $tab );
 		if ( ! $is_audit ) {
+			return;
+		}
+
+		$audit_js = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/audit.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		wp_enqueue_script( 'wd-seo-audit', WD_SEO_URL . 'assets/audit.js', array(), $audit_js, true );
+		wp_localize_script(
+			'wd-seo-audit',
+			'wdSeoAudit',
+			array(
+				'root'  => esc_url_raw( rest_url( 'wd-seo/v1/audit' ) ),
+				'nonce' => wp_create_nonce( 'wp_rest' ),
+				'i18n'  => array(
+					/* translators: 1: indexed count, 2: total count */
+					'indexedOf'  => __( 'Indexed %1$s of %2$s', 'wd-seo' ),
+					/* translators: %s: total count */
+					'complete'   => __( 'Indexed %s items.', 'wd-seo' ),
+					'rebuild'    => __( 'Rebuild Index', 'wd-seo' ),
+					'rebuilding' => __( 'Rebuilding…', 'wd-seo' ),
+					'failed'     => __( 'Audit index rebuild failed.', 'wd-seo' ),
+				),
+			)
+		);
+
+		if ( ! WD_SEO_PageSpeed::is_enabled() ) {
 			return;
 		}
 		$psi_css = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/pagespeed.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
@@ -261,6 +282,8 @@ class WD_SEO_Admin {
 			$updates['llms_category_groups']  = isset( $raw['llms_category_groups'] ) ? $raw['llms_category_groups'] : '';
 			$updates['llms_optional_links']   = isset( $raw['llms_optional_links'] ) ? $raw['llms_optional_links'] : '';
 			$updates['llms_sitemap_path']     = isset( $raw['llms_sitemap_path'] ) ? $raw['llms_sitemap_path'] : '/sitemap_index.xml';
+			$updates['llms_max_items']        = isset( $raw['llms_max_items'] ) ? $raw['llms_max_items'] : 500;
+			$updates['llms_full_max_items']   = isset( $raw['llms_full_max_items'] ) ? $raw['llms_full_max_items'] : 50;
 		}
 
 		WD_SEO_Options::update( array_merge( $current, $updates ) );
@@ -668,6 +691,20 @@ class WD_SEO_Admin {
 				</td>
 			</tr>
 			<tr>
+				<th scope="row"><label for="wd_seo_llms_max_items"><?php esc_html_e( 'llms.txt Post Limit', 'wd-seo' ); ?></label></th>
+				<td>
+					<input type="number" class="small-text" min="1" max="5000" name="wd_seo[llms_max_items]" id="wd_seo_llms_max_items" value="<?php echo esc_attr( (string) (int) $opts['llms_max_items'] ); ?>" />
+					<p class="description"><?php esc_html_e( 'Maximum recent posts included in /llms.txt (default 500). Larger sites (> 100 items) auto-cache in transients.', 'wd-seo' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="wd_seo_llms_full_max_items"><?php esc_html_e( 'llms-full.txt Item Limit', 'wd-seo' ); ?></label></th>
+				<td>
+					<input type="number" class="small-text" min="1" max="1000" name="wd_seo[llms_full_max_items]" id="wd_seo_llms_full_max_items" value="<?php echo esc_attr( (string) (int) $opts['llms_full_max_items'] ); ?>" />
+					<p class="description"><?php esc_html_e( 'Maximum pages and recent posts rendered in /llms-full.txt (default 50) so large sites never time out.', 'wd-seo' ); ?></p>
+				</td>
+			</tr>
+			<tr>
 				<th scope="row"><label for="wd_seo_llms_sitemap_path"><?php esc_html_e( 'Sitemap Path in llms.txt', 'wd-seo' ); ?></label></th>
 				<td><input type="text" class="regular-text code" name="wd_seo[llms_sitemap_path]" id="wd_seo_llms_sitemap_path" value="<?php echo esc_attr( (string) $opts['llms_sitemap_path'] ); ?>" /></td>
 			</tr>
@@ -681,14 +718,52 @@ class WD_SEO_Admin {
 	private static function render_audit_tab() {
 		$report  = WD_SEO_Audit::run();
 		$summary = $report['summary'];
+		$index   = isset( $report['index'] ) ? $report['index'] : WD_SEO_Index::get_state();
+		$status  = isset( $index['status'] ) ? (string) $index['status'] : 'idle';
+		$total   = isset( $index['total'] ) ? (int) $index['total'] : 0;
+		$indexed = isset( $index['indexed'] ) ? min( (int) $index['indexed'], max( $total, (int) $index['indexed'] ) ) : 0;
+		$pct     = $total > 0 ? min( 100, (int) round( ( $indexed / $total ) * 100 ) ) : 0;
+		$running = ( 'running' === $status );
+
+		if ( $running ) {
+			/* translators: 1: indexed count, 2: total count, 3: percent */
+			$status_text = sprintf( __( 'Indexed %1$s of %2$s (%3$d%%)', 'wd-seo' ), number_format_i18n( $indexed ), number_format_i18n( $total ), $pct );
+		} elseif ( 'complete' === $status && ! empty( $index['completed_at'] ) ) {
+			/* translators: 1: total posts, 2: total terms, 3: time ago */
+			$status_text = sprintf(
+				__( 'Index up to date: %1$s posts and %2$s terms (built %3$s ago, updated automatically on edits).', 'wd-seo' ),
+				number_format_i18n( (int) $report['total_posts'] ),
+				number_format_i18n( (int) $report['total_terms'] ),
+				human_time_diff( (int) $index['completed_at'], time() )
+			);
+		} else {
+			$status_text = __( 'Audit index has not been built yet. Click Rebuild Index to scan published content in batches.', 'wd-seo' );
+		}
 		?>
+		<div class="wd-seo-index-panel" data-status="<?php echo esc_attr( $status ); ?>">
+			<div class="wd-seo-index-row">
+				<div class="wd-seo-index-meta">
+					<span class="wd-seo-progress-text" aria-live="polite"><?php echo esc_html( $status_text ); ?></span>
+					<?php if ( ! empty( $index['stale'] ) && ! $running ) : ?>
+						<span class="wd-seo-stale-badge"><?php esc_html_e( 'Templates changed — rebuild recommended', 'wd-seo' ); ?></span>
+					<?php endif; ?>
+				</div>
+				<button type="button" class="button button-secondary wd-seo-index-rebuild" <?php disabled( $running ); ?>>
+					<?php echo esc_html( $running ? __( 'Rebuilding…', 'wd-seo' ) : __( 'Rebuild Index', 'wd-seo' ) ); ?>
+				</button>
+			</div>
+			<div class="wd-seo-progress" role="progressbar" aria-label="<?php esc_attr_e( 'Audit index progress', 'wd-seo' ); ?>" aria-valuemin="0" aria-valuemax="<?php echo esc_attr( (string) $total ); ?>" aria-valuenow="<?php echo esc_attr( (string) $indexed ); ?>"<?php echo $running ? '' : ' hidden'; ?>>
+				<div class="wd-seo-progress-fill" style="width: <?php echo esc_attr( (string) $pct ); ?>%"></div>
+			</div>
+		</div>
+
 		<div class="wd-seo-audit-summary">
-			<div class="wd-seo-stat"><strong><?php echo esc_html( (string) $report['total_posts'] ); ?></strong><span><?php esc_html_e( 'Published Items', 'wd-seo' ); ?></span></div>
-			<div class="wd-seo-stat"><strong><?php echo esc_html( (string) $summary['missing_titles'] ); ?></strong><span><?php esc_html_e( 'Missing Titles', 'wd-seo' ); ?></span></div>
-			<div class="wd-seo-stat"><strong><?php echo esc_html( (string) $summary['missing_descriptions'] ); ?></strong><span><?php esc_html_e( 'Missing Descriptions', 'wd-seo' ); ?></span></div>
-			<div class="wd-seo-stat"><strong><?php echo esc_html( (string) $summary['duplicate_titles'] ); ?></strong><span><?php esc_html_e( 'Duplicate Titles', 'wd-seo' ); ?></span></div>
-			<div class="wd-seo-stat"><strong><?php echo esc_html( (string) $summary['duplicate_descriptions'] ); ?></strong><span><?php esc_html_e( 'Duplicate Descriptions', 'wd-seo' ); ?></span></div>
-			<div class="wd-seo-stat"><strong><?php echo esc_html( (string) $summary['noindex_posts'] ); ?></strong><span><?php esc_html_e( 'Noindex Posts', 'wd-seo' ); ?></span></div>
+			<div class="wd-seo-stat"><strong><?php echo esc_html( number_format_i18n( (int) $report['total_posts'] ) ); ?></strong><span><?php esc_html_e( 'Published Items', 'wd-seo' ); ?></span></div>
+			<div class="wd-seo-stat"><strong><?php echo esc_html( number_format_i18n( (int) $summary['missing_titles'] ) ); ?></strong><span><?php esc_html_e( 'Missing Titles', 'wd-seo' ); ?></span></div>
+			<div class="wd-seo-stat"><strong><?php echo esc_html( number_format_i18n( (int) $summary['missing_descriptions'] ) ); ?></strong><span><?php esc_html_e( 'Missing Descriptions', 'wd-seo' ); ?></span></div>
+			<div class="wd-seo-stat"><strong><?php echo esc_html( number_format_i18n( (int) $summary['duplicate_titles'] ) ); ?></strong><span><?php esc_html_e( 'Duplicate Titles', 'wd-seo' ); ?></span></div>
+			<div class="wd-seo-stat"><strong><?php echo esc_html( number_format_i18n( (int) $summary['duplicate_descriptions'] ) ); ?></strong><span><?php esc_html_e( 'Duplicate Descriptions', 'wd-seo' ); ?></span></div>
+			<div class="wd-seo-stat"><strong><?php echo esc_html( number_format_i18n( (int) $summary['noindex_posts'] ) ); ?></strong><span><?php esc_html_e( 'Noindex Posts', 'wd-seo' ); ?></span></div>
 		</div>
 
 		<?php if ( ! empty( $report['missing_descriptions'] ) ) : ?>
@@ -727,7 +802,7 @@ class WD_SEO_Admin {
 			</ul>
 		<?php endif; ?>
 
-		<p class="description"><?php esc_html_e( 'CLI equivalent: wp wd-seo audit --format=json', 'wd-seo' ); ?></p>
+		<p class="description"><?php esc_html_e( 'CLI equivalent: wp wd-seo audit --format=json (add --rebuild to re-index with a progress bar)', 'wd-seo' ); ?></p>
 		<?php
 	}
 

@@ -29,9 +29,29 @@ class WD_SEO_LLMS {
 	/**
 	 * Clear cached llms.txt and llms-full.txt transients.
 	 */
-	public static function flush_cache() {
+	public static function flush_cache( $post_id = 0 ) {
+		if ( $post_id && ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) ) {
+			return;
+		}
 		delete_transient( self::TRANSIENT_LLMS );
 		delete_transient( self::TRANSIENT_LLMS_FULL );
+	}
+
+	/**
+	 * Determine whether transient caching should be used for llms endpoints.
+	 * Automatically enables caching on larger sites (> 100 published posts/pages).
+	 *
+	 * @return bool
+	 */
+	private static function should_use_cache() {
+		if ( (bool) WD_SEO_Options::get( 'llms_cache_enabled', false ) ) {
+			return true;
+		}
+		$post_counts = wp_count_posts( 'post' );
+		$page_counts = wp_count_posts( 'page' );
+		$total       = ( isset( $post_counts->publish ) ? (int) $post_counts->publish : 0 )
+			+ ( isset( $page_counts->publish ) ? (int) $page_counts->publish : 0 );
+		return $total > 100;
 	}
 
 	/**
@@ -84,14 +104,17 @@ class WD_SEO_LLMS {
 	 *
 	 * @return WP_Post[]
 	 */
-	private static function get_published_posts() {
+	private static function get_published_posts( $limit = 500 ) {
 		return get_posts(
 			array(
-				'post_type'      => 'post',
-				'post_status'    => 'publish',
-				'posts_per_page' => -1,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
+				'post_type'              => 'post',
+				'post_status'            => 'publish',
+				'posts_per_page'         => max( 1, (int) $limit ),
+				'orderby'                => 'date',
+				'order'                  => 'DESC',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => true,
 			)
 		);
 	}
@@ -99,18 +122,22 @@ class WD_SEO_LLMS {
 	/**
 	 * Query published pages ordered by menu_order then title.
 	 *
+	 * @param int $limit Maximum pages to return.
 	 * @return WP_Post[]
 	 */
-	private static function get_published_pages() {
+	private static function get_published_pages( $limit = 500 ) {
 		return get_posts(
 			array(
-				'post_type'      => 'page',
-				'post_status'    => 'publish',
-				'posts_per_page' => -1,
-				'orderby'        => array(
+				'post_type'              => 'page',
+				'post_status'            => 'publish',
+				'posts_per_page'         => max( 1, (int) $limit ),
+				'orderby'                => array(
 					'menu_order' => 'ASC',
 					'title'      => 'ASC',
 				),
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
 			)
 		);
 	}
@@ -122,7 +149,7 @@ class WD_SEO_LLMS {
 	 * @return string
 	 */
 	public static function generate_llms_txt( $bypass_cache = false ) {
-		$use_cache = (bool) WD_SEO_Options::get( 'llms_cache_enabled', false );
+		$use_cache = self::should_use_cache();
 		if ( $use_cache && ! $bypass_cache ) {
 			$cached = get_transient( self::TRANSIENT_LLMS );
 			if ( is_string( $cached ) && '' !== $cached ) {
@@ -130,8 +157,11 @@ class WD_SEO_LLMS {
 			}
 		}
 
-		$posts      = self::get_published_posts();
-		$pages      = self::get_published_pages();
+		$max_items   = max( 1, (int) apply_filters( 'wd_seo_llms_max_items', (int) WD_SEO_Options::get( 'llms_max_items', 500 ) ) );
+		$posts       = self::get_published_posts( $max_items );
+		$pages       = self::get_published_pages( $max_items );
+		$post_counts = wp_count_posts( 'post' );
+		$total_posts = isset( $post_counts->publish ) ? (int) $post_counts->publish : count( $posts );
 		$blockquote = trim( (string) WD_SEO_Options::get( 'llms_blockquote', '' ) );
 		if ( '' === $blockquote ) {
 			$blockquote = html_entity_decode( wp_strip_all_tags( get_bloginfo( 'description' ) ), ENT_QUOTES, 'UTF-8' );
@@ -375,6 +405,10 @@ class WD_SEO_LLMS {
 			}
 		}
 
+		if ( $total_posts > $max_items ) {
+			$out .= "\n_Showing the most recent " . number_format_i18n( $max_items ) . ' of ' . number_format_i18n( $total_posts ) . ' published posts. See ' . home_url( (string) WD_SEO_Options::get( 'llms_sitemap_path', '/sitemap_index.xml' ) ) . ' or ' . rest_url( 'wp/v2/posts' ) . " for the complete archive._\n";
+		}
+
 		// Optional section.
 		$optional_raw = trim( (string) WD_SEO_Options::get( 'llms_optional_links', '' ) );
 		if ( '' !== $optional_raw ) {
@@ -414,13 +448,19 @@ class WD_SEO_LLMS {
 	 * @return string
 	 */
 	public static function generate_llms_full_txt( $bypass_cache = false ) {
-		$use_cache = (bool) WD_SEO_Options::get( 'llms_cache_enabled', false );
+		$use_cache = self::should_use_cache();
 		if ( $use_cache && ! $bypass_cache ) {
 			$cached = get_transient( self::TRANSIENT_LLMS_FULL );
 			if ( is_string( $cached ) && '' !== $cached ) {
 				return $cached;
 			}
 		}
+
+		$max_items   = max( 1, (int) apply_filters( 'wd_seo_llms_full_max_items', (int) WD_SEO_Options::get( 'llms_full_max_items', 50 ) ) );
+		$post_counts = wp_count_posts( 'post' );
+		$page_counts = wp_count_posts( 'page' );
+		$total_all   = ( isset( $post_counts->publish ) ? (int) $post_counts->publish : 0 )
+			+ ( isset( $page_counts->publish ) ? (int) $page_counts->publish : 0 );
 
 		$out  = '# ' . get_bloginfo( 'name' ) . ": full text
 
@@ -447,7 +487,7 @@ class WD_SEO_LLMS {
 		if ( $start instanceof WP_Post ) {
 			$items[] = $start;
 		}
-		foreach ( self::get_published_pages() as $p ) {
+		foreach ( self::get_published_pages( $max_items ) as $p ) {
 			if ( $start instanceof WP_Post && $p->ID === $start->ID ) {
 				continue;
 			}
@@ -457,8 +497,14 @@ class WD_SEO_LLMS {
 			}
 			$items[] = $p;
 		}
-		foreach ( array_reverse( self::get_published_posts() ) as $p ) {
-			$items[] = $p;
+		$remaining = max( 0, $max_items - count( $items ) );
+		if ( $remaining > 0 ) {
+			foreach ( array_reverse( self::get_published_posts( $remaining ) ) as $p ) {
+				$items[] = $p;
+			}
+		}
+		if ( count( $items ) > $max_items ) {
+			$items = array_slice( $items, 0, $max_items );
 		}
 
 		foreach ( $items as $p ) {
@@ -479,6 +525,10 @@ class WD_SEO_LLMS {
 ";
 			$out .= $body . "
 ";
+		}
+
+		if ( $total_all > $max_items ) {
+			$out .= "\n---\n\n_Showing " . number_format_i18n( count( $items ) ) . ' of ' . number_format_i18n( $total_all ) . ' published posts and pages. Request individual .md URLs or ' . rest_url( 'wp/v2/posts' ) . " for the rest._\n";
 		}
 
 		/**

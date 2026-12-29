@@ -16,6 +16,7 @@ Lean, standard, agent-friendly WordPress SEO plugin by Wilderness Dev (`wd-seo`)
 - Breadcrumb block or shortcode backed by the same BreadcrumbList logic.
 
 ## Done
+- **v0.4.0**: Scale pass for 20k+ post sites: custom `{prefix}wd_seo_index` audit table with batched WP-Cron/AJAX/CLI rebuilds and incremental updates, indexed `NOT EXISTS` sitemap exclusions, bounded & auto-cached `/llms.txt` / `/llms-full.txt`, and bounded Markdown archive rendering.
 - **v0.3.2**: Masked PageSpeed API key placeholder and aligned remove-key checkbox.
 - **v0.3.1**: PageSpeed tracks only the homepage. Post box links to the full report. Front-end admin bar SEO menu.
 - **v0.3.0**: Optional PageSpeed Insights scores on the Audit tab and post SEO meta box, with WP-Cron scheduling, WP-CLI, and abilities.

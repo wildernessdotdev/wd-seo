@@ -22,6 +22,8 @@ class WD_SEO_Sitemap {
 		add_filter( 'wp_sitemaps_taxonomies', array( __CLASS__, 'filter_taxonomies' ) );
 		add_filter( 'wp_sitemaps_posts_query_args', array( __CLASS__, 'filter_posts_query_args' ), 10, 2 );
 		add_filter( 'wp_sitemaps_taxonomies_query_args', array( __CLASS__, 'filter_taxonomies_query_args' ), 10, 2 );
+		add_filter( 'posts_where', array( __CLASS__, 'filter_posts_where' ), 10, 2 );
+		add_filter( 'terms_clauses', array( __CLASS__, 'filter_terms_clauses' ), 10, 3 );
 
 		// Optional /sitemap_index.xml alias so legacy links & Search Console entries resolve cleanly.
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_redirect_sitemap_index' ), 0 );
@@ -34,6 +36,7 @@ class WD_SEO_Sitemap {
 	 * @return bool
 	 */
 	public static function filter_enabled( $enabled ) {
+		unset( $enabled );
 		return (bool) WD_SEO_Options::get( 'sitemap_enabled', true );
 	}
 
@@ -90,89 +93,80 @@ class WD_SEO_Sitemap {
 	}
 
 	/**
-	 * Exclude individual posts, noindex posts, and password-protected posts.
+	 * Exclude individual posts, noindex posts, and password-protected posts without unbounded queries.
 	 *
 	 * @param array<string, mixed> $args      WP_Query args.
 	 * @param string               $post_type Post type slug.
 	 * @return array<string, mixed>
 	 */
 	public static function filter_posts_query_args( $args, $post_type ) {
-		$excluded_ids = (array) WD_SEO_Options::get( 'sitemap_exclude_posts', array() );
+		unset( $post_type );
+		$excluded_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) WD_SEO_Options::get( 'sitemap_exclude_posts', array() ) ) ) ) );
 
-		// Also exclude posts flagged with _wd_seo_noindex or _wd_seo_sitemap_exclude.
-		$meta_excluded = get_posts(
-			array(
-				'post_type'      => $post_type,
-				'post_status'    => 'publish',
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					'relation' => 'OR',
-					array(
-						'key'   => '_wd_seo_noindex',
-						'value' => '1',
-					),
-					array(
-						'key'   => '_wd_seo_sitemap_exclude',
-						'value' => '1',
-					),
-				),
-			)
-		);
-
-		$all_excluded = array_values( array_unique( array_filter( array_map( 'absint', array_merge( $excluded_ids, $meta_excluded ) ) ) ) );
-
-		if ( ! empty( $all_excluded ) ) {
+		if ( ! empty( $excluded_ids ) ) {
 			$existing             = isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array();
-			$args['post__not_in'] = array_values( array_unique( array_merge( $existing, $all_excluded ) ) );
+			$args['post__not_in'] = array_values( array_unique( array_merge( $existing, $excluded_ids ) ) );
 		}
 
-		$args['has_password'] = false;
+		$args['has_password']       = false;
+		$args['wd_seo_sitemap_sql'] = true;
 
 		return $args;
 	}
 
 	/**
-	 * Exclude individual terms and noindex terms.
+	 * Add an indexed NOT EXISTS check for _wd_seo_noindex / _wd_seo_sitemap_exclude on sitemap queries.
+	 *
+	 * @param string   $where Existing WHERE clause.
+	 * @param WP_Query $query Current query.
+	 * @return string
+	 */
+	public static function filter_posts_where( $where, $query ) {
+		if ( ! ( $query instanceof WP_Query ) || ! $query->get( 'wd_seo_sitemap_sql' ) ) {
+			return $where;
+		}
+		global $wpdb;
+		$where .= " AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} wdpm WHERE wdpm.post_id = {$wpdb->posts}.ID AND wdpm.meta_key IN ('_wd_seo_noindex','_wd_seo_sitemap_exclude') AND wdpm.meta_value = '1')";
+		return $where;
+	}
+
+	/**
+	 * Exclude individual terms and noindex terms without unbounded get_terms calls.
 	 *
 	 * @param array<string, mixed> $args     get_terms args.
 	 * @param string               $taxonomy Taxonomy slug.
 	 * @return array<string, mixed>
 	 */
 	public static function filter_taxonomies_query_args( $args, $taxonomy ) {
-		$excluded_ids = (array) WD_SEO_Options::get( 'sitemap_exclude_terms', array() );
+		unset( $taxonomy );
+		$excluded_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) WD_SEO_Options::get( 'sitemap_exclude_terms', array() ) ) ) ) );
 
-		$meta_excluded = get_terms(
-			array(
-				'taxonomy'   => $taxonomy,
-				'hide_empty' => false,
-				'fields'     => 'ids',
-				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					'relation' => 'OR',
-					array(
-						'key'   => '_wd_seo_noindex',
-						'value' => '1',
-					),
-					array(
-						'key'   => '_wd_seo_sitemap_exclude',
-						'value' => '1',
-					),
-				),
-			)
-		);
-
-		if ( is_wp_error( $meta_excluded ) ) {
-			$meta_excluded = array();
-		}
-
-		$all_excluded = array_values( array_unique( array_filter( array_map( 'absint', array_merge( $excluded_ids, $meta_excluded ) ) ) ) );
-
-		if ( ! empty( $all_excluded ) ) {
+		if ( ! empty( $excluded_ids ) ) {
 			$existing        = isset( $args['exclude'] ) ? (array) $args['exclude'] : array();
-			$args['exclude'] = array_values( array_unique( array_merge( $existing, $all_excluded ) ) );
+			$args['exclude'] = array_values( array_unique( array_merge( $existing, $excluded_ids ) ) );
 		}
+
+		$args['wd_seo_sitemap_sql'] = true;
 
 		return $args;
+	}
+
+	/**
+	 * Add an indexed NOT EXISTS check for term meta exclusions on sitemap term queries.
+	 *
+	 * @param array<string, string> $clauses    SQL clauses.
+	 * @param string[]              $taxonomies Taxonomies.
+	 * @param array<string, mixed>  $args       WP_Term_Query args.
+	 * @return array<string, string>
+	 */
+	public static function filter_terms_clauses( $clauses, $taxonomies, $args ) {
+		unset( $taxonomies );
+		if ( empty( $args['wd_seo_sitemap_sql'] ) ) {
+			return $clauses;
+		}
+		global $wpdb;
+		$clauses['where'] .= " AND NOT EXISTS (SELECT 1 FROM {$wpdb->termmeta} wdtm WHERE wdtm.term_id = t.term_id AND wdtm.meta_key IN ('_wd_seo_noindex','_wd_seo_sitemap_exclude') AND wdtm.meta_value = '1')";
+		return $clauses;
 	}
 
 	/**

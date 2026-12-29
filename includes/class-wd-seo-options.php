@@ -83,6 +83,8 @@ class WD_SEO_Options {
 			'markdown_enabled'      => true,
 			'markdown_post_types'   => array( 'post', 'page' ),
 			'llms_cache_enabled'    => false,
+			'llms_max_items'        => 500,
+			'llms_full_max_items'   => 50,
 			'llms_blockquote'       => '',
 			'llms_intro'            => '',
 			'llms_featured_heading' => '',
@@ -282,6 +284,8 @@ class WD_SEO_Options {
 		$out['llms_category_groups']  = isset( $input['llms_category_groups'] ) ? trim( (string) wp_unslash( $input['llms_category_groups'] ) ) : '';
 		$out['llms_optional_links']   = isset( $input['llms_optional_links'] ) ? trim( (string) wp_unslash( $input['llms_optional_links'] ) ) : '';
 		$out['llms_sitemap_path']     = isset( $input['llms_sitemap_path'] ) ? sanitize_text_field( $input['llms_sitemap_path'] ) : '/sitemap_index.xml';
+		$out['llms_max_items']        = isset( $input['llms_max_items'] ) ? max( 1, min( 5000, absint( $input['llms_max_items'] ) ) ) : 500;
+		$out['llms_full_max_items']   = isset( $input['llms_full_max_items'] ) ? max( 1, min( 1000, absint( $input['llms_full_max_items'] ) ) ) : 50;
 
 		$out['pagespeed_enabled']  = ! empty( $input['pagespeed_enabled'] );
 		$schedule                  = isset( $input['pagespeed_schedule'] ) ? sanitize_key( $input['pagespeed_schedule'] ) : 'weekly';

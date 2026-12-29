@@ -481,12 +481,12 @@ class WD_SEO_Abilities {
 			)
 		);
 
-		// 12. Audit missing/duplicate titles and descriptions.
+		// 12. Audit missing/duplicate titles and descriptions (reads from stored index).
 		wp_register_ability(
 			'wd-seo/audit',
 			array(
 				'label'               => __( 'Run WD SEO Audit', 'wd-seo' ),
-				'description'         => __( 'Audit published posts/pages/CPTs for missing or duplicate SEO titles and descriptions.', 'wd-seo' ),
+				'description'         => __( 'Read stored SEO audit summary and duplicate/missing title & description reports from the WD SEO index.', 'wd-seo' ),
 				'category'            => 'wd-seo',
 				'input_schema'        => array(
 					'type'                 => 'object',
@@ -495,18 +495,60 @@ class WD_SEO_Abilities {
 							'type'  => 'array',
 							'items' => array( 'type' => 'string' ),
 						),
+						'limit'      => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+							'maximum' => 500,
+						),
 					),
 					'additionalProperties' => false,
 				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => function ( $input = array() ) {
-					$pts = ( is_array( $input ) && ! empty( $input['post_types'] ) && is_array( $input['post_types'] ) ) ? $input['post_types'] : array();
-					return WD_SEO_Audit::run( $pts );
+					$pts   = ( is_array( $input ) && ! empty( $input['post_types'] ) && is_array( $input['post_types'] ) ) ? $input['post_types'] : array();
+					$limit = ( is_array( $input ) && ! empty( $input['limit'] ) ) ? absint( $input['limit'] ) : 50;
+					return WD_SEO_Audit::run( $pts, $limit );
 				},
 				'permission_callback' => function () {
 					return current_user_can( 'edit_posts' );
 				},
 				'meta'                => $readonly_meta,
+			)
+		);
+
+		// 12b. Rebuild the stored SEO audit index.
+		wp_register_ability(
+			'wd-seo/audit-rebuild',
+			array(
+				'label'               => __( 'Rebuild WD SEO Audit Index', 'wd-seo' ),
+				'description'         => __( 'Queue or run a batched rebuild of the stored WD SEO audit index.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'mode' => array(
+							'type' => 'string',
+							'enum' => array( 'queue', 'sync' ),
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input = array() ) {
+					$mode = ( is_array( $input ) && isset( $input['mode'] ) && 'sync' === $input['mode'] ) ? 'sync' : 'queue';
+					if ( 'sync' === $mode ) {
+						$state = WD_SEO_Index::start_rebuild( false );
+						while ( 'running' === $state['status'] ) {
+							$state = WD_SEO_Index::process_batch();
+						}
+						return $state;
+					}
+					return WD_SEO_Index::start_rebuild( true );
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'meta'                => $write_meta,
 			)
 		);
 

@@ -274,13 +274,16 @@ class WD_SEO_Markdown {
 	public static function render_post_body( WP_Post $post ) {
 		if ( (int) get_option( 'page_for_posts' ) === $post->ID ) {
 			$out   = '';
+			$limit = max( 1, (int) apply_filters( 'wd_seo_markdown_posts_limit', (int) WD_SEO_Options::get( 'llms_max_items', 500 ) ) );
 			$posts = get_posts(
 				array(
-					'post_type'      => 'post',
-					'post_status'    => 'publish',
-					'posts_per_page' => -1,
-					'orderby'        => 'date',
-					'order'          => 'DESC',
+					'post_type'              => 'post',
+					'post_status'            => 'publish',
+					'posts_per_page'         => $limit,
+					'orderby'                => 'date',
+					'order'                  => 'DESC',
+					'no_found_rows'          => true,
+					'update_post_term_cache' => true,
 				)
 			);
 			foreach ( $posts as $p ) {

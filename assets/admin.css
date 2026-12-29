@@ -367,3 +367,55 @@ td > .wd-seo-token-wrap + .wd-seo-check-inline {
 	margin: 0;
 	flex: none;
 }
+
+/* Audit index panel & progress bar */
+.wd-seo-index-panel {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 12px 16px;
+	margin: 16px 0 8px;
+}
+
+.wd-seo-index-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.wd-seo-index-meta {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	font-size: 13px;
+	color: #1d2327;
+}
+
+.wd-seo-stale-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 3px;
+	background: #fcf9e8;
+	border: 1px solid #dba617;
+	color: #6b4e00;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.wd-seo-progress {
+	margin-top: 10px;
+	height: 10px;
+	background: #e5e7eb;
+	border-radius: 999px;
+	overflow: hidden;
+}
+
+.wd-seo-progress-fill {
+	height: 100%;
+	background: #2271b1;
+	border-radius: 999px;
+	transition: width 160ms ease-out;
+}

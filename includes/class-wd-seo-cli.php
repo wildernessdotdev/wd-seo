@@ -500,6 +500,15 @@ class WD_SEO_CLI {
 	 * [--post-type=<types>]
 	 * : Comma-separated post types. Defaults to all public non-attachment post types.
 	 *
+	 * [--rebuild]
+	 * : Rebuild the stored SEO audit index in batches with a progress bar before reporting.
+	 *
+	 * [--batch-size=<n>]
+	 * : Items per batch when using --rebuild. Default: 150.
+	 *
+	 * [--limit=<n>]
+	 * : Max detail rows per section. Default: 50.
+	 *
 	 * [--format=<format>]
 	 * : Output format (json, summary). Default: json.
 	 *
@@ -507,8 +516,28 @@ class WD_SEO_CLI {
 	 * @param array<string, string> $assoc_args Flag args.
 	 */
 	public function audit( $args, $assoc_args ) {
+		unset( $args );
+		if ( ! empty( $assoc_args['rebuild'] ) ) {
+			$batch_size = isset( $assoc_args['batch-size'] ) ? max( 10, min( 1000, absint( $assoc_args['batch-size'] ) ) ) : WD_SEO_Index::DEFAULT_BATCH;
+			$state      = WD_SEO_Index::start_rebuild( false );
+			$total      = max( 1, (int) $state['total'] );
+			$progress   = WP_CLI\Utils\make_progress_bar( 'Rebuilding WD SEO audit index', $total );
+			$prev       = 0;
+			while ( 'running' === $state['status'] ) {
+				$state = WD_SEO_Index::process_batch( $batch_size );
+				$delta = max( 0, (int) $state['indexed'] - $prev );
+				if ( $delta > 0 ) {
+					$progress->tick( $delta );
+					$prev = (int) $state['indexed'];
+				}
+			}
+			$progress->finish();
+			WP_CLI::success( sprintf( 'Indexed %d items (%d posts, %d terms).', (int) $state['indexed'], (int) $state['total_posts'], (int) $state['total_terms'] ) );
+		}
+
 		$types  = isset( $assoc_args['post-type'] ) ? array_map( 'trim', explode( ',', $assoc_args['post-type'] ) ) : array();
-		$report = WD_SEO_Audit::run( $types );
+		$limit  = isset( $assoc_args['limit'] ) ? max( 1, min( 500, absint( $assoc_args['limit'] ) ) ) : 50;
+		$report = WD_SEO_Audit::run( $types, $limit );
 		$format = isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'json';
 
 		if ( 'summary' === $format ) {
