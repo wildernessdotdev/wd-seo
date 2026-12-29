@@ -49,7 +49,7 @@ class WD_SEO_Admin {
 	public static function register_menu() {
 		add_options_page(
 			__( 'WD SEO', 'wd-seo' ),
-			__( 'WD SEO', 'wd-seo' ),
+			__( 'SEO', 'wd-seo' ),
 			'manage_options',
 			'wd-seo',
 			array( __CLASS__, 'render_settings_page' )
@@ -66,8 +66,80 @@ class WD_SEO_Admin {
 		if ( ! in_array( $hook, $allowed, true ) ) {
 			return;
 		}
-		wp_enqueue_style( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.css', array(), WD_SEO_VERSION );
-		wp_enqueue_script( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.js', array(), WD_SEO_VERSION, true );
+		// Append file modification times so CDN/browser caches refresh when assets change within a release.
+		$css_ver = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/admin.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$js_ver  = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/admin.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		wp_enqueue_style( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.css', array(), $css_ver );
+		wp_enqueue_script( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.js', array(), $js_ver );
+		wp_localize_script( 'wd-seo-admin', 'wdSeoTokens', self::token_script_data() );
+	}
+
+	/**
+	 * Data for the token field component (labels, live separator, preview samples).
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function token_script_data() {
+		$sep = WD_SEO_Options::get_separator_char();
+		return array(
+			'separator'   => $sep,
+			'sitename'    => html_entity_decode( wp_strip_all_tags( get_bloginfo( 'name' ) ), ENT_QUOTES, 'UTF-8' ),
+			'tagline'     => html_entity_decode( wp_strip_all_tags( get_bloginfo( 'description' ) ), ENT_QUOTES, 'UTF-8' ),
+			'sampleTitle' => __( 'Sample post title', 'wd-seo' ),
+			'sampleTerm'  => __( 'Sample term', 'wd-seo' ),
+			'labels'      => array(
+				'title'    => __( 'Title', 'wd-seo' ),
+				'term'     => __( 'Term', 'wd-seo' ),
+				'sitename' => __( 'Site name', 'wd-seo' ),
+				'tagline'  => __( 'Tagline', 'wd-seo' ),
+				'sep'      => $sep,
+			),
+			'names'       => array(
+				'title'    => __( 'Title', 'wd-seo' ),
+				'term'     => __( 'Term', 'wd-seo' ),
+				'sitename' => __( 'Site name', 'wd-seo' ),
+				'tagline'  => __( 'Tagline', 'wd-seo' ),
+				/* translators: %s: the configured title separator character. */
+				'sep'      => sprintf( __( 'Separator (%s)', 'wd-seo' ), $sep ),
+			),
+			'i18n'        => array(
+				'field'        => __( 'Title template', 'wd-seo' ),
+				'available'    => __( 'Available tokens', 'wd-seo' ),
+				'insert'       => __( 'Insert:', 'wd-seo' ),
+				/* translators: %s: token name. */
+				'insertToken'  => __( 'Insert %s token', 'wd-seo' ),
+				/* translators: %s: token name. */
+				'tokenChip'    => __( '%s token', 'wd-seo' ),
+				'removeHint'   => __( 'Press Backspace or Delete to remove', 'wd-seo' ),
+				/* translators: %s: token name. */
+				'removeToken'  => __( 'Remove %s token', 'wd-seo' ),
+				'preview'      => __( 'Preview:', 'wd-seo' ),
+				'emptyPreview' => __( '(empty)', 'wd-seo' ),
+			),
+		);
+	}
+
+	/**
+	 * Extra attributes that turn a text input into a token field (progressive enhancement).
+	 *
+	 * The input keeps its name and %%token%% value, so saving is unchanged without JS.
+	 *
+	 * @param string[]              $tokens        Supported token names.
+	 * @param string                $label         Accessible label for the editor.
+	 * @param array<string, string> $sample        Sample values for the preview (title or term).
+	 * @param string                $empty_preview Text shown in the preview when the field is empty.
+	 * @return string Escaped attribute string.
+	 */
+	private static function token_attrs( array $tokens, $label, array $sample = array(), $empty_preview = '' ) {
+		$attrs  = ' data-wd-seo-tokens="' . esc_attr( implode( ',', $tokens ) ) . '"';
+		$attrs .= ' data-wd-seo-label="' . esc_attr( $label ) . '"';
+		if ( ! empty( $sample ) ) {
+			$attrs .= ' data-wd-seo-sample="' . esc_attr( (string) wp_json_encode( $sample ) ) . '"';
+		}
+		if ( '' !== $empty_preview ) {
+			$attrs .= ' data-wd-seo-empty-preview="' . esc_attr( $empty_preview ) . '"';
+		}
+		return $attrs;
 	}
 
 	/**
@@ -201,7 +273,7 @@ class WD_SEO_Admin {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'llms.txt and llms-full.txt regenerated.', 'wd-seo' ); ?></p></div>
 			<?php endif; ?>
 
-			<nav class="nav-tab-wrapper wd-seo-tabs" aria-label="<?php esc_attr_e( 'WD SEO sections', 'wd-seo' ); ?>">
+			<nav class="nav-tab-wrapper wd-seo-tabs" aria-label="<?php esc_attr_e( 'SEO sections', 'wd-seo' ); ?>">
 				<?php foreach ( $tabs as $slug => $label ) : ?>
 					<a href="<?php echo esc_url( admin_url( 'options-general.php?page=wd-seo&tab=' . $slug ) ); ?>" class="nav-tab <?php echo $tab === $slug ? 'nav-tab-active' : ''; ?>">
 						<?php echo esc_html( $label ); ?>
@@ -272,8 +344,8 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><label for="wd_seo_home_title"><?php esc_html_e( 'Homepage Title Override', 'wd-seo' ); ?></label></th>
 				<td>
-					<input type="text" class="large-text" name="wd_seo[home_title]" id="wd_seo_home_title" value="<?php echo esc_attr( (string) $opts['home_title'] ); ?>" data-wd-seo-count="60" />
-					<p class="description"><?php esc_html_e( 'Leave blank to use Site Title + Separator + Tagline. Tokens: %%sitename%%, %%tagline%%, %%sep%%.', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></p>
+					<input type="text" class="large-text" name="wd_seo[home_title]" id="wd_seo_home_title" value="<?php echo esc_attr( (string) $opts['home_title'] ); ?>" data-wd-seo-count="60"<?php echo self::token_attrs( array( 'sitename', 'sep', 'tagline' ), __( 'Homepage title override', 'wd-seo' ), array(), WD_SEO_Meta::render_template( '%%sitename%% %%sep%% %%tagline%%' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
+					<p class="description wd-seo-token-help"><?php esc_html_e( 'Leave blank to use Site Title + Separator + Tagline. Tokens: %%sitename%%, %%tagline%%, %%sep%%.', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></p>
 				</td>
 			</tr>
 			<tr>
@@ -311,13 +383,13 @@ class WD_SEO_Admin {
 		$noindex_tx  = (array) $opts['noindex_taxonomies'];
 		?>
 		<h2><?php esc_html_e( 'Post Types', 'wd-seo' ); ?></h2>
-		<p class="description"><?php esc_html_e( 'Available tokens: %%title%%, %%sitename%%, %%tagline%%, %%sep%%.', 'wd-seo' ); ?></p>
+		<p class="description wd-seo-token-help"><?php esc_html_e( 'Click a token to insert it at the cursor, or drag it into the field. Available tokens: %%title%%, %%sitename%%, %%tagline%%, %%sep%%.', 'wd-seo' ); ?></p>
 		<table class="form-table" role="presentation">
 			<?php foreach ( $post_types as $slug => $obj ) : ?>
 				<tr>
 					<th scope="row"><?php echo esc_html( $obj->labels->name ); ?> (<code><?php echo esc_html( $slug ); ?></code>)</th>
 					<td>
-						<input type="text" class="regular-text" name="wd_seo[post_type_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $pt_tpls[ $slug ] ) ? $pt_tpls[ $slug ] : '%%title%% %%sep%% %%sitename%%' ); ?>" />
+						<input type="text" class="regular-text wd-seo-template-input" name="wd_seo[post_type_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $pt_tpls[ $slug ] ) ? $pt_tpls[ $slug ] : '%%title%% %%sep%% %%sitename%%' ); ?>"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), sprintf( /* translators: %s: post type label. */ __( '%s title template', 'wd-seo' ), $obj->labels->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
 						<label class="wd-seo-check-inline">
 							<input type="checkbox" name="wd_seo[noindex_post_types][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_pts, true ) ); ?> />
 							<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
@@ -328,13 +400,13 @@ class WD_SEO_Admin {
 		</table>
 
 		<h2><?php esc_html_e( 'Taxonomies', 'wd-seo' ); ?></h2>
-		<p class="description"><?php esc_html_e( 'Available tokens: %%term%%, %%sitename%%, %%sep%%.', 'wd-seo' ); ?></p>
+		<p class="description wd-seo-token-help"><?php esc_html_e( 'Click a token to insert it at the cursor, or drag it into the field. Available tokens: %%term%%, %%sitename%%, %%tagline%%, %%sep%%.', 'wd-seo' ); ?></p>
 		<table class="form-table" role="presentation">
 			<?php foreach ( $taxonomies as $slug => $obj ) : ?>
 				<tr>
 					<th scope="row"><?php echo esc_html( $obj->labels->name ); ?> (<code><?php echo esc_html( $slug ); ?></code>)</th>
 					<td>
-						<input type="text" class="regular-text" name="wd_seo[taxonomy_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $tax_tpls[ $slug ] ) ? $tax_tpls[ $slug ] : '%%term%% %%sep%% %%sitename%%' ); ?>" />
+						<input type="text" class="regular-text wd-seo-template-input" name="wd_seo[taxonomy_templates][<?php echo esc_attr( $slug ); ?>]" value="<?php echo esc_attr( isset( $tax_tpls[ $slug ] ) ? $tax_tpls[ $slug ] : '%%term%% %%sep%% %%sitename%%' ); ?>"<?php echo self::token_attrs( array( 'term', 'sep', 'sitename', 'tagline' ), sprintf( /* translators: %s: taxonomy label. */ __( '%s title template', 'wd-seo' ), $obj->labels->name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
 						<label class="wd-seo-check-inline">
 							<input type="checkbox" name="wd_seo[noindex_taxonomies][]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $noindex_tx, true ) ); ?> />
 							<?php esc_html_e( 'Default noindex', 'wd-seo' ); ?>
@@ -438,7 +510,7 @@ class WD_SEO_Admin {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'XML Sitemap', 'wd-seo' ); ?></th>
 				<td>
-					<label><input type="checkbox" name="wd_seo[sitemap_enabled]" value="1" <?php checked( ! empty( $opts['sitemap_enabled'] ) ); ?> /> <?php esc_html_e( 'Enable WordPress core XML sitemap (filtered by WD SEO)', 'wd-seo' ); ?></label><br />
+					<label><input type="checkbox" name="wd_seo[sitemap_enabled]" value="1" <?php checked( ! empty( $opts['sitemap_enabled'] ) ); ?> /> <?php esc_html_e( 'Enable WordPress core XML sitemap (filtered by this plugin)', 'wd-seo' ); ?></label><br />
 					<label><input type="checkbox" name="wd_seo[sitemap_index_alias]" value="1" <?php checked( ! empty( $opts['sitemap_index_alias'] ) ); ?> /> <?php esc_html_e( 'Redirect /sitemap_index.xml to /wp-sitemap.xml (301)', 'wd-seo' ); ?></label><br />
 					<label><input type="checkbox" name="wd_seo[sitemap_exclude_users]" value="1" <?php checked( ! empty( $opts['sitemap_exclude_users'] ) ); ?> /> <?php esc_html_e( 'Exclude author/user sitemaps', 'wd-seo' ); ?></label>
 					<p class="description">
@@ -474,7 +546,7 @@ class WD_SEO_Admin {
 				<th scope="row"><label for="wd_seo_sitemap_exclude_posts"><?php esc_html_e( 'Exclude Specific Post IDs', 'wd-seo' ); ?></label></th>
 				<td>
 					<input type="text" class="regular-text" name="wd_seo[sitemap_exclude_posts]" id="wd_seo_sitemap_exclude_posts" value="<?php echo esc_attr( implode( ', ', (array) $opts['sitemap_exclude_posts'] ) ); ?>" placeholder="12, 45, 98" />
-					<p class="description"><?php esc_html_e( 'Comma-separated post IDs. You can also exclude individual posts in their WD SEO meta box.', 'wd-seo' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Comma-separated post IDs. You can also exclude individual posts in their SEO panel.', 'wd-seo' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -626,7 +698,7 @@ class WD_SEO_Admin {
 		foreach ( array_keys( WD_SEO_Options::get_public_post_types( false ) ) as $pt ) {
 			add_meta_box(
 				'wd-seo-meta-box',
-				__( 'WD SEO', 'wd-seo' ),
+				__( 'SEO', 'wd-seo' ),
 				array( __CLASS__, 'render_post_meta_box' ),
 				$pt,
 				'normal',
@@ -656,7 +728,7 @@ class WD_SEO_Admin {
 
 			<div class="wd-seo-field">
 				<label for="wd_seo_title"><?php esc_html_e( 'SEO Title', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></label>
-				<input type="text" id="wd_seo_title" name="wd_seo_meta[title]" class="large-text" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" placeholder="<?php echo esc_attr( $default_title ); ?>" data-wd-seo-count="60" data-wd-seo-preview="title" />
+				<input type="text" id="wd_seo_title" name="wd_seo_meta[title]" class="large-text" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" placeholder="<?php echo esc_attr( $default_title ); ?>" data-wd-seo-count="60" data-wd-seo-preview="title"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), __( 'SEO Title', 'wd-seo' ), array( 'title' => WD_SEO_Meta::clean_post_title( $post ) ), $default_title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
 			</div>
 
 			<div class="wd-seo-field">
@@ -739,13 +811,13 @@ class WD_SEO_Admin {
 		$seo = WD_SEO_Meta::get_term_seo( $term->term_id );
 		?>
 		<tr class="form-field">
-			<th scope="row" colspan="2"><h2 class="wd-seo-term-heading"><?php esc_html_e( 'WD SEO', 'wd-seo' ); ?></h2></th>
+			<th scope="row" colspan="2"><h2 class="wd-seo-term-heading"><?php esc_html_e( 'SEO', 'wd-seo' ); ?></h2></th>
 		</tr>
 		<tr class="form-field">
 			<th scope="row"><label for="wd_seo_term_title"><?php esc_html_e( 'SEO Title', 'wd-seo' ); ?></label></th>
 			<td>
-				<input type="text" id="wd_seo_term_title" name="wd_seo_term[title]" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" data-wd-seo-count="60" />
-				<p class="description"><?php esc_html_e( 'Optional override for this term archive.', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></p>
+				<input type="text" id="wd_seo_term_title" name="wd_seo_term[title]" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" data-wd-seo-count="60"<?php echo self::token_attrs( array( 'term', 'sep', 'sitename', 'tagline' ), __( 'SEO Title', 'wd-seo' ), array( 'term' => html_entity_decode( wp_strip_all_tags( $term->name ), ENT_QUOTES, 'UTF-8' ) ), WD_SEO_Meta::resolve_term_title( $term ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
+				<p class="description wd-seo-token-help"><?php esc_html_e( 'Optional override for this term archive. Tokens: %%term%%, %%sitename%%, %%tagline%%, %%sep%%.', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></p>
 			</td>
 		</tr>
 		<tr class="form-field">

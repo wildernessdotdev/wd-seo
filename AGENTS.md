@@ -140,3 +140,7 @@ Additional hooks:
 - `wd_seo_llms_full_intro` — Prepend extra intro lines in `/llms-full.txt`.
 - `wd_seo_llms_txt` / `wd_seo_llms_full_txt` — Filter final generated strings.
 - `wd_seo_schema_graph` — Filter the JSON-LD `@graph` array.
+
+## Admin token fields
+
+Title template inputs are progressively enhanced into token chips. The underlying input still stores the token string, so WP-CLI, REST, and abilities are unchanged. Without JavaScript the plain text input is shown. Admin labels for the Settings submenu, post meta box, and term section are SEO; the settings page heading is WD SEO.

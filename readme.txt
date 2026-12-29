@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap, wp-cli, mcp
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.1.0
+Stable tag: 0.2.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,14 @@ WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev (WD). It
 * `wd_seo_markdown_post_types` — Filter post types exposing Markdown endpoints.
 
 == Changelog ==
+
+= 0.2.1 =
+* Title template fields show tokens as inline chips, with click or drag insertion from the token palette.
+* Chips inside a field can be dragged to reorder, removed with a small x button, or removed by dragging them out of the field.
+* Keyboard support: Backspace or Delete removes a focused chip, and arrow keys move the caret between chips and text.
+* Token spacing is normalized automatically, and the saved value remains the plain token template.
+* The same token field is used for the homepage title override, post type and taxonomy templates, the post SEO title, and the term SEO title.
+* Admin labels are unbranded: the Settings submenu, post meta box, and term section say SEO. The settings page heading remains WD SEO.
 
 = 0.1.0 =
 * Initial working prototype release.
