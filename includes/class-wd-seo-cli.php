@@ -535,7 +535,7 @@ class WD_SEO_CLI {
 	 * : run or status.
 	 *
 	 * [<url>]
-	 * : URL to run or inspect. Omit to use the configured URL list.
+	 * : URL to run or inspect. Omit to use the homepage. Pass a URL for an ad-hoc run.
 	 *
 	 * [--strategy=<strategy>]
 	 * : mobile, desktop, or both. Default: both.

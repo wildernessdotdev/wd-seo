@@ -544,14 +544,14 @@ class WD_SEO_Abilities {
 			'wd-seo/speed-run',
 			array(
 				'label'               => __( 'Run PageSpeed', 'wd-seo' ),
-				'description'         => __( 'Run PageSpeed Insights for one URL or the configured URL list and store compact scores.', 'wd-seo' ),
+				'description'         => __( 'Run PageSpeed Insights for the homepage, or an optional URL, and store compact scores.', 'wd-seo' ),
 				'category'            => 'wd-seo',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'properties'           => array(
 						'url'      => array(
 							'type'        => 'string',
-							'description' => 'URL to test. Omit to run the configured list.',
+							'description' => 'URL to test. Omit to use the homepage.',
 						),
 						'strategy' => array(
 							'type' => 'string',

@@ -60,7 +60,7 @@ wp wd-seo speed status
 wp wd-seo speed run https://example.com/ --strategy=mobile
 wp wd-seo speed run https://example.com/ --strategy=desktop
 
-speed status returns JSON with enabled, schedule, whether an API key is saved, next scheduled run, and latest mobile/desktop results. speed run calls PageSpeed Insights and stores compact scores. Omit the URL to run the configured list. The feature is optional and off by default.
+speed status returns JSON with enabled, schedule, whether an API key is saved, next scheduled run, and latest mobile/desktop results. speed run calls PageSpeed Insights and stores compact scores. Omit the URL to use the homepage. Pass a URL for an ad-hoc run. Scheduled checks cover only the homepage, mobile and desktop. The feature is optional and off by default.
 
 ### SEO Audit (JSON)
 ```bash

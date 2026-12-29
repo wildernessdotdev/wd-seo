@@ -79,8 +79,7 @@ class WD_SEO_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		$is_audit = ( 'settings_page_wd-seo' === $hook && 'audit' === $tab );
-		$is_post  = in_array( $hook, array( 'post.php', 'post-new.php' ), true );
-		if ( ! $is_audit && ! $is_post ) {
+		if ( ! $is_audit ) {
 			return;
 		}
 		$psi_css = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/pagespeed.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
@@ -246,7 +245,6 @@ class WD_SEO_Admin {
 		} elseif ( 'audit' === $tab ) {
 			$updates['pagespeed_enabled']  = ! empty( $raw['pagespeed_enabled'] );
 			$updates['pagespeed_schedule'] = isset( $raw['pagespeed_schedule'] ) ? $raw['pagespeed_schedule'] : 'weekly';
-			$updates['pagespeed_urls']     = isset( $raw['pagespeed_urls'] ) ? $raw['pagespeed_urls'] : '';
 			$key   = isset( $_POST['wd_seo_pagespeed_key'] ) ? sanitize_text_field( wp_unslash( $_POST['wd_seo_pagespeed_key'] ) ) : '';
 			$clear = ! empty( $_POST['wd_seo_pagespeed_key_clear'] );
 			WD_SEO_PageSpeed::save_api_key( $key, $clear );
@@ -742,10 +740,6 @@ class WD_SEO_Admin {
 	private static function render_pagespeed_settings( array $opts ) {
 		$enabled  = ! empty( $opts['pagespeed_enabled'] );
 		$schedule = isset( $opts['pagespeed_schedule'] ) ? (string) $opts['pagespeed_schedule'] : 'weekly';
-		$urls     = trim( (string) $opts['pagespeed_urls'] );
-		if ( '' === $urls ) {
-			$urls = implode( "\n", WD_SEO_PageSpeed::default_urls() );
-		}
 		?>
 		<h2><?php esc_html_e( 'Performance', 'wd-seo' ); ?></h2>
 		<table class="form-table" role="presentation">
@@ -764,14 +758,7 @@ class WD_SEO_Admin {
 						<option value="monthly" <?php selected( $schedule, 'monthly' ); ?>><?php esc_html_e( 'Monthly', 'wd-seo' ); ?></option>
 						<option value="off" <?php selected( $schedule, 'off' ); ?>><?php esc_html_e( 'Off', 'wd-seo' ); ?></option>
 					</select>
-					<p class="description"><?php esc_html_e( 'Weekly once enabled. Each URL and strategy runs as its own scheduled event.', 'wd-seo' ); ?></p>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row"><label for="wd_seo_pagespeed_urls"><?php esc_html_e( 'URLs', 'wd-seo' ); ?></label></th>
-				<td>
-					<textarea id="wd_seo_pagespeed_urls" name="wd_seo[pagespeed_urls]" class="large-text code" rows="6"><?php echo esc_textarea( $urls ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'One URL per line. Defaults to the homepage plus the 5 most recent published posts and pages.', 'wd-seo' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Checks the homepage on mobile and desktop. Weekly once enabled.', 'wd-seo' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -782,7 +769,7 @@ class WD_SEO_Admin {
 						<span class="wd-seo-key-saved"><?php esc_html_e( 'Saved', 'wd-seo' ); ?></span>
 						<label class="wd-seo-check-inline"><input type="checkbox" name="wd_seo_pagespeed_key_clear" value="1" /> <?php esc_html_e( 'Remove saved key', 'wd-seo' ); ?></label>
 					<?php endif; ?>
-					<p class="description"><?php esc_html_e( 'Optional. PageSpeed Insights works without a key at low volume. Leave blank to keep the saved key.', 'wd-seo' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Optional. Keyless requests share Google\'s quota and are often rate limited.', 'wd-seo' ); ?> <a href="https://developers.google.com/speed/docs/insights/v5/get-started#APIKey" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get a free API key', 'wd-seo' ); ?></a></p>
 				</td>
 			</tr>
 		</table>
@@ -908,7 +895,7 @@ class WD_SEO_Admin {
 	}
 
 	/**
-	 * Post meta box PageSpeed section.
+	 * Small PageSpeed link in the post SEO meta box. Does not queue a run.
 	 *
 	 * @param WP_Post $post Post.
 	 */
@@ -920,20 +907,11 @@ class WD_SEO_Admin {
 		if ( (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
 			$url = home_url( '/' );
 		}
-		$row = array(
-			'url'     => $url,
-			'mobile'  => WD_SEO_PageSpeed::latest( $url, 'mobile' ),
-			'desktop' => WD_SEO_PageSpeed::latest( $url, 'desktop' ),
-			'pending' => array(
-				'mobile'  => WD_SEO_PageSpeed::is_pending( $url, 'mobile' ),
-				'desktop' => WD_SEO_PageSpeed::is_pending( $url, 'desktop' ),
-			),
-		);
+		$report = 'https://pagespeed.web.dev/analysis?url=' . rawurlencode( $url );
 		?>
-		<div class="wd-seo-speed wd-seo-speed-metabox">
-			<h3><?php esc_html_e( 'Performance', 'wd-seo' ); ?></h3>
-			<?php self::render_pagespeed_url( $row, __( 'Run now', 'wd-seo' ) ); ?>
-		</div>
+		<p class="wd-seo-speed-link-row">
+			<a href="<?php echo esc_url( $report ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check PageSpeed', 'wd-seo' ); ?></a>
+		</p>
 		<?php
 	}
 
@@ -1061,7 +1039,7 @@ class WD_SEO_Admin {
 		$seo = WD_SEO_Meta::get_term_seo( $term->term_id );
 		?>
 		<tr class="form-field">
-			<th scope="row" colspan="2"><h2 class="wd-seo-term-heading"><?php esc_html_e( 'SEO', 'wd-seo' ); ?></h2></th>
+			<th scope="row" colspan="2"><h2 class="wd-seo-term-heading" id="wd-seo-term"><?php esc_html_e( 'SEO', 'wd-seo' ); ?></h2></th>
 		</tr>
 		<tr class="form-field">
 			<th scope="row"><label for="wd_seo_term_title"><?php esc_html_e( 'SEO Title', 'wd-seo' ); ?></label></th>

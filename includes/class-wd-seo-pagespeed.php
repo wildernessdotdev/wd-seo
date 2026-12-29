@@ -29,6 +29,8 @@ class WD_SEO_PageSpeed {
 		add_action( self::JOB_HOOK, array( __CLASS__, 'run_job' ), 10, 2 );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest' ) );
 		add_action( 'update_option_' . WD_SEO_OPTION_KEY, array( __CLASS__, 'sync_schedule' ) );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_upgrade' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ) );
 		add_action( 'add_option_' . WD_SEO_OPTION_KEY, array( __CLASS__, 'sync_schedule' ) );
 	}
 
@@ -46,6 +48,47 @@ class WD_SEO_PageSpeed {
 			);
 		}
 		return $schedules;
+	}
+
+
+	/**
+	 * One-time cleanup for 0.3.1: drop per-URL jobs, non-home results, and the URL list.
+	 */
+	public static function maybe_upgrade() {
+		$stored = (string) get_option( 'wd_seo_version', '' );
+		if ( '' !== $stored && version_compare( $stored, '0.3.1', '>=' ) ) {
+			return;
+		}
+
+		wp_unschedule_hook( self::JOB_HOOK );
+
+		$pending = self::pending();
+		if ( $pending ) {
+			delete_option( self::PENDING_OPTION );
+		}
+
+		$results = get_option( self::RESULTS_OPTION, array() );
+		if ( is_array( $results ) && $results ) {
+			$home = self::normalize_url( self::homepage_url() );
+			$kept = array();
+			foreach ( $results as $url => $row ) {
+				if ( self::normalize_url( (string) $url ) === $home ) {
+					$kept[ $url ] = $row;
+				}
+			}
+			if ( $kept !== $results ) {
+				update_option( self::RESULTS_OPTION, $kept, false );
+			}
+		}
+
+		$options = get_option( WD_SEO_OPTION_KEY, array() );
+		if ( is_array( $options ) && array_key_exists( 'pagespeed_urls', $options ) ) {
+			unset( $options['pagespeed_urls'] );
+			update_option( WD_SEO_OPTION_KEY, $options, true );
+		}
+
+		update_option( 'wd_seo_version', WD_SEO_VERSION, false );
+		self::sync_schedule();
 	}
 
 	/**
@@ -101,92 +144,21 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
-	 * Default URL list: homepage plus the 5 most recent published posts and pages.
+	 * Homepage URL tracked on the schedule.
 	 *
-	 * @return array<int, string>
+	 * @return string
 	 */
-	public static function default_urls() {
-		$urls  = array( home_url( '/' ) );
-		$posts = get_posts(
-			array(
-				'post_type'              => array( 'post', 'page' ),
-				'post_status'            => 'publish',
-				'posts_per_page'         => 5,
-				'orderby'                => 'date',
-				'order'                  => 'DESC',
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-			)
-		);
-		foreach ( $posts as $post ) {
-			$link = get_permalink( $post );
-			if ( $link ) {
-				$urls[] = $link;
-			}
-		}
-		return self::unique_urls( $urls );
+	public static function homepage_url() {
+		return home_url( '/' );
 	}
 
 	/**
-	 * URLs to test. An empty saved list means the default list.
+	 * URLs tracked on the schedule. Homepage only.
 	 *
 	 * @return array<int, string>
 	 */
 	public static function urls() {
-		$saved = trim( (string) WD_SEO_Options::get( 'pagespeed_urls', '' ) );
-		if ( '' === $saved ) {
-			return self::default_urls();
-		}
-		$lines = preg_split( '/\r\n|\r|\n/', $saved );
-		$urls  = array();
-		foreach ( (array) $lines as $line ) {
-			$line = trim( (string) $line );
-			if ( '' !== $line ) {
-				$urls[] = $line;
-			}
-		}
-		$urls = self::unique_urls( $urls );
-		return $urls ? $urls : self::default_urls();
-	}
-
-	/**
-	 * Sanitize a textarea of URLs.
-	 *
-	 * @param string $raw Raw textarea.
-	 * @return string
-	 */
-	public static function sanitize_url_list( $raw ) {
-		$lines = preg_split( '/\r\n|\r|\n/', (string) $raw );
-		$urls  = array();
-		foreach ( (array) $lines as $line ) {
-			$url = esc_url_raw( trim( (string) $line ) );
-			if ( '' !== $url && preg_match( '#^https?://#i', $url ) ) {
-				$urls[] = $url;
-			}
-		}
-		return implode( "\n", self::unique_urls( $urls ) );
-	}
-
-	/**
-	 * Normalize and deduplicate URLs.
-	 *
-	 * @param array<int, string> $urls URLs.
-	 * @return array<int, string>
-	 */
-	public static function unique_urls( array $urls ) {
-		$out = array();
-		foreach ( $urls as $url ) {
-			$url = esc_url_raw( trim( (string) $url ) );
-			if ( '' === $url ) {
-				continue;
-			}
-			$key = untrailingslashit( strtolower( $url ) );
-			if ( ! isset( $out[ $key ] ) ) {
-				$out[ $key ] = $url;
-			}
-		}
-		return array_values( $out );
+		return array( self::homepage_url() );
 	}
 
 	/**

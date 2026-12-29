@@ -94,7 +94,6 @@ class WD_SEO_Options {
 			// Optional PageSpeed Insights.
 			'pagespeed_enabled'     => false,
 			'pagespeed_schedule'    => 'weekly',
-			'pagespeed_urls'        => '',
 		);
 	}
 
@@ -287,7 +286,6 @@ class WD_SEO_Options {
 		$out['pagespeed_enabled']  = ! empty( $input['pagespeed_enabled'] );
 		$schedule                  = isset( $input['pagespeed_schedule'] ) ? sanitize_key( $input['pagespeed_schedule'] ) : 'weekly';
 		$out['pagespeed_schedule'] = in_array( $schedule, array( 'weekly', 'monthly', 'off' ), true ) ? $schedule : 'weekly';
-		$out['pagespeed_urls']     = isset( $input['pagespeed_urls'] ) ? WD_SEO_PageSpeed::sanitize_url_list( $input['pagespeed_urls'] ) : '';
 
 		return $out;
 	}
