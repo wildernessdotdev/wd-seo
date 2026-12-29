@@ -16,6 +16,7 @@ Lean, standard, agent-friendly WordPress SEO plugin by Wilderness Dev (`wd-seo`)
 - Breadcrumb block or shortcode backed by the same BreadcrumbList logic.
 
 ## Done
+- **v0.3.0**: Optional PageSpeed Insights scores on the Audit tab and post SEO meta box, with WP-Cron scheduling, WP-CLI, and abilities.
 - **v0.2.1**: Token chips in title template fields (insert, reorder, remove button, drag out, keyboard), with unchanged token storage. Settings submenu, post meta box, and term heading labeled SEO.
 - **v0.1.0**: Core SEO head tags (titles, descriptions, canonicals, robots, OG/X cards, lean JSON-LD @graph).
 - **v0.1.0**: Core `wp-sitemap.xml` filtering (post types, taxonomies, single posts/terms, noindex respect, `/sitemap_index.xml` alias).

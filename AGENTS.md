@@ -54,6 +54,14 @@ wp wd-seo markdown preview let-the-ai-drive-wp-cli
 wp wd-seo markdown preview 41
 ```
 
+### PageSpeed scores
+
+wp wd-seo speed status
+wp wd-seo speed run https://example.com/ --strategy=mobile
+wp wd-seo speed run https://example.com/ --strategy=desktop
+
+speed status returns JSON with enabled, schedule, whether an API key is saved, next scheduled run, and latest mobile/desktop results. speed run calls PageSpeed Insights and stores compact scores. Omit the URL to run the configured list. The feature is optional and off by default.
+
 ### SEO Audit (JSON)
 ```bash
 wp wd-seo audit
@@ -82,6 +90,8 @@ Category: `wd-seo`. Every ability includes typed JSON input/output schemas, capa
 | `wd-seo/regenerate-llms` | write | `manage_options` | Flush and regenerate llms caches |
 | `wd-seo/preview-markdown` | readonly | `edit_posts` | Preview Markdown by `post_id` or `slug` |
 | `wd-seo/audit` | readonly | `edit_posts` | Run missing/duplicate title & description audit |
+| `wd-seo/speed-status` | readonly | `manage_options` | Read stored PageSpeed scores and schedule |
+| `wd-seo/speed-run` | write | `manage_options` | Run PageSpeed Insights and store compact scores |
 
 ---
 

@@ -72,6 +72,33 @@ class WD_SEO_Admin {
 		wp_enqueue_style( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.css', array(), $css_ver );
 		wp_enqueue_script( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.js', array(), $js_ver );
 		wp_localize_script( 'wd-seo-admin', 'wdSeoTokens', self::token_script_data() );
+
+		if ( ! WD_SEO_PageSpeed::is_enabled() ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$is_audit = ( 'settings_page_wd-seo' === $hook && 'audit' === $tab );
+		$is_post  = in_array( $hook, array( 'post.php', 'post-new.php' ), true );
+		if ( ! $is_audit && ! $is_post ) {
+			return;
+		}
+		$psi_css = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/pagespeed.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$psi_js  = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/pagespeed.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		wp_enqueue_style( 'wd-seo-pagespeed', WD_SEO_URL . 'assets/pagespeed.css', array(), $psi_css );
+		wp_enqueue_script( 'wd-seo-pagespeed', WD_SEO_URL . 'assets/pagespeed.js', array(), $psi_js, true );
+		wp_localize_script(
+			'wd-seo-pagespeed',
+			'wdSeoSpeed',
+			array(
+				'root'  => esc_url_raw( rest_url( 'wd-seo/v1/speed' ) ),
+				'nonce' => wp_create_nonce( 'wp_rest' ),
+				'i18n'  => array(
+					'running' => __( 'Running…', 'wd-seo' ),
+					'failed'  => __( 'The PageSpeed run could not be started.', 'wd-seo' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -216,6 +243,13 @@ class WD_SEO_Admin {
 			$updates['sitemap_exclude_taxonomies'] = isset( $raw['sitemap_exclude_taxonomies'] ) && is_array( $raw['sitemap_exclude_taxonomies'] ) ? $raw['sitemap_exclude_taxonomies'] : array();
 			$updates['sitemap_exclude_posts']      = isset( $raw['sitemap_exclude_posts'] ) ? $raw['sitemap_exclude_posts'] : '';
 			$updates['sitemap_exclude_terms']      = isset( $raw['sitemap_exclude_terms'] ) ? $raw['sitemap_exclude_terms'] : '';
+		} elseif ( 'audit' === $tab ) {
+			$updates['pagespeed_enabled']  = ! empty( $raw['pagespeed_enabled'] );
+			$updates['pagespeed_schedule'] = isset( $raw['pagespeed_schedule'] ) ? $raw['pagespeed_schedule'] : 'weekly';
+			$updates['pagespeed_urls']     = isset( $raw['pagespeed_urls'] ) ? $raw['pagespeed_urls'] : '';
+			$key   = isset( $_POST['wd_seo_pagespeed_key'] ) ? sanitize_text_field( wp_unslash( $_POST['wd_seo_pagespeed_key'] ) ) : '';
+			$clear = ! empty( $_POST['wd_seo_pagespeed_key_clear'] );
+			WD_SEO_PageSpeed::save_api_key( $key, $clear );
 		} elseif ( 'ai' === $tab ) {
 			$updates['llms_enabled']          = ! empty( $raw['llms_enabled'] );
 			$updates['llms_full_enabled']     = ! empty( $raw['llms_full_enabled'] );
@@ -283,6 +317,14 @@ class WD_SEO_Admin {
 
 			<?php if ( 'audit' === $tab ) : ?>
 				<?php self::render_audit_tab(); ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'options-general.php?page=wd-seo&tab=audit' ) ); ?>">
+					<?php wp_nonce_field( 'wd_seo_save_settings', 'wd_seo_nonce' ); ?>
+					<input type="hidden" name="wd_seo_action" value="save_settings" />
+					<input type="hidden" name="wd_seo_tab" value="audit" />
+					<?php self::render_pagespeed_settings( $opts ); ?>
+					<?php submit_button(); ?>
+				</form>
+				<?php self::render_pagespeed_results(); ?>
 			<?php else : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'options-general.php?page=wd-seo&tab=' . $tab ) ); ?>">
 					<?php wp_nonce_field( 'wd_seo_save_settings', 'wd_seo_nonce' ); ?>
@@ -691,6 +733,210 @@ class WD_SEO_Admin {
 		<?php
 	}
 
+
+	/**
+	 * PageSpeed settings on the Audit tab.
+	 *
+	 * @param array<string, mixed> $opts Options.
+	 */
+	private static function render_pagespeed_settings( array $opts ) {
+		$enabled  = ! empty( $opts['pagespeed_enabled'] );
+		$schedule = isset( $opts['pagespeed_schedule'] ) ? (string) $opts['pagespeed_schedule'] : 'weekly';
+		$urls     = trim( (string) $opts['pagespeed_urls'] );
+		if ( '' === $urls ) {
+			$urls = implode( "\n", WD_SEO_PageSpeed::default_urls() );
+		}
+		?>
+		<h2><?php esc_html_e( 'Performance', 'wd-seo' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'PageSpeed scores', 'wd-seo' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="wd_seo[pagespeed_enabled]" value="1" <?php checked( $enabled ); ?> /> <?php esc_html_e( 'Enable PageSpeed Insights scores', 'wd-seo' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Optional. Off by default. When off, no scheduled checks run and no scores are shown.', 'wd-seo' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="wd_seo_pagespeed_schedule"><?php esc_html_e( 'Schedule', 'wd-seo' ); ?></label></th>
+				<td>
+					<select id="wd_seo_pagespeed_schedule" name="wd_seo[pagespeed_schedule]">
+						<option value="weekly" <?php selected( $schedule, 'weekly' ); ?>><?php esc_html_e( 'Weekly', 'wd-seo' ); ?></option>
+						<option value="monthly" <?php selected( $schedule, 'monthly' ); ?>><?php esc_html_e( 'Monthly', 'wd-seo' ); ?></option>
+						<option value="off" <?php selected( $schedule, 'off' ); ?>><?php esc_html_e( 'Off', 'wd-seo' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Weekly once enabled. Each URL and strategy runs as its own scheduled event.', 'wd-seo' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="wd_seo_pagespeed_urls"><?php esc_html_e( 'URLs', 'wd-seo' ); ?></label></th>
+				<td>
+					<textarea id="wd_seo_pagespeed_urls" name="wd_seo[pagespeed_urls]" class="large-text code" rows="6"><?php echo esc_textarea( $urls ); ?></textarea>
+					<p class="description"><?php esc_html_e( 'One URL per line. Defaults to the homepage plus the 5 most recent published posts and pages.', 'wd-seo' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="wd_seo_pagespeed_key"><?php esc_html_e( 'API key', 'wd-seo' ); ?></label></th>
+				<td>
+					<input type="password" id="wd_seo_pagespeed_key" name="wd_seo_pagespeed_key" class="regular-text" value="" autocomplete="new-password" />
+					<?php if ( WD_SEO_PageSpeed::has_api_key() ) : ?>
+						<span class="wd-seo-key-saved"><?php esc_html_e( 'Saved', 'wd-seo' ); ?></span>
+						<label class="wd-seo-check-inline"><input type="checkbox" name="wd_seo_pagespeed_key_clear" value="1" /> <?php esc_html_e( 'Remove saved key', 'wd-seo' ); ?></label>
+					<?php endif; ?>
+					<p class="description"><?php esc_html_e( 'Optional. PageSpeed Insights works without a key at low volume. Leave blank to keep the saved key.', 'wd-seo' ); ?></p>
+				</td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Render stored PageSpeed results.
+	 */
+	private static function render_pagespeed_results() {
+		if ( ! WD_SEO_PageSpeed::is_enabled() ) {
+			return;
+		}
+		$status = WD_SEO_PageSpeed::status();
+		?>
+		<div class="wd-seo-speed">
+			<?php foreach ( $status['results'] as $row ) : ?>
+				<?php self::render_pagespeed_url( $row, __( 'Run again', 'wd-seo' ) ); ?>
+			<?php endforeach; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render one URL result block.
+	 *
+	 * @param array<string, mixed> $row    Status row.
+	 * @param string               $button Button label.
+	 */
+	private static function render_pagespeed_url( array $row, $button ) {
+		$url     = (string) $row['url'];
+		$report  = 'https://pagespeed.web.dev/analysis?url=' . rawurlencode( $url );
+		$pending = ! empty( $row['pending']['mobile'] ) || ! empty( $row['pending']['desktop'] );
+		?>
+		<div class="wd-seo-speed-url" data-wd-seo-speed-url="<?php echo esc_attr( $url ); ?>">
+			<div class="wd-seo-speed-head">
+				<a class="wd-seo-speed-link" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $url ); ?></a>
+				<span class="wd-seo-speed-actions">
+					<button type="button" class="button wd-seo-speed-run" <?php disabled( $pending ); ?>><?php echo esc_html( $pending ? __( 'Running…', 'wd-seo' ) : $button ); ?></button>
+					<a class="wd-seo-speed-report" href="<?php echo esc_url( $report ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View full report', 'wd-seo' ); ?></a>
+				</span>
+			</div>
+			<div class="wd-seo-speed-strategies">
+				<?php self::render_pagespeed_strategy( 'mobile', isset( $row['mobile'] ) ? $row['mobile'] : null, ! empty( $row['pending']['mobile'] ) ); ?>
+				<?php self::render_pagespeed_strategy( 'desktop', isset( $row['desktop'] ) ? $row['desktop'] : null, ! empty( $row['pending']['desktop'] ) ); ?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render one strategy result.
+	 *
+	 * @param string                    $strategy Strategy.
+	 * @param array<string, mixed>|null $result   Latest result.
+	 * @param bool                      $pending  Whether queued.
+	 */
+	private static function render_pagespeed_strategy( $strategy, $result, $pending ) {
+		$label = 'desktop' === $strategy ? __( 'Desktop', 'wd-seo' ) : __( 'Mobile', 'wd-seo' );
+		$names = array(
+			'performance'    => __( 'Performance', 'wd-seo' ),
+			'accessibility'  => __( 'Accessibility', 'wd-seo' ),
+			'best-practices' => __( 'Best Practices', 'wd-seo' ),
+			'seo'            => __( 'SEO', 'wd-seo' ),
+		);
+		?>
+		<div class="wd-seo-speed-strategy" data-strategy="<?php echo esc_attr( $strategy ); ?>">
+			<div class="wd-seo-speed-strategy-head">
+				<strong><?php echo esc_html( $label ); ?></strong>
+				<?php if ( $pending ) : ?>
+					<span class="wd-seo-speed-pending"><?php esc_html_e( 'Pending', 'wd-seo' ); ?></span>
+				<?php elseif ( is_array( $result ) && ! empty( $result['fetched'] ) ) : ?>
+					<span class="wd-seo-speed-date"><?php echo esc_html( WD_SEO_PageSpeed::format_time( (int) $result['fetched'] ) ); ?></span>
+				<?php else : ?>
+					<span class="wd-seo-speed-date"><?php esc_html_e( 'Not run yet', 'wd-seo' ); ?></span>
+				<?php endif; ?>
+			</div>
+			<?php if ( is_array( $result ) && ! empty( $result['error'] ) ) : ?>
+				<p class="wd-seo-speed-error"><?php echo esc_html( (string) $result['error'] ); ?></p>
+			<?php endif; ?>
+			<div class="wd-seo-speed-badges">
+				<?php foreach ( $names as $key => $name ) : ?>
+					<?php
+					$score = ( is_array( $result ) && isset( $result['scores'][ $key ] ) && null !== $result['scores'][ $key ] ) ? (int) $result['scores'][ $key ] : null;
+					$band  = WD_SEO_PageSpeed::score_band( $score );
+					$icon  = 'good' === $band ? '✓' : ( 'mid' === $band ? '!' : ( 'poor' === $band ? '×' : '–' ) );
+					?>
+					<span class="wd-seo-speed-badge is-<?php echo esc_attr( $band ); ?>">
+						<span class="wd-seo-speed-icon" aria-hidden="true"><?php echo esc_html( $icon ); ?></span>
+						<span class="wd-seo-speed-score"><?php echo null === $score ? '—' : esc_html( (string) $score ); ?></span>
+						<span class="wd-seo-speed-name"><?php echo esc_html( $name ); ?></span>
+					</span>
+				<?php endforeach; ?>
+			</div>
+			<?php if ( is_array( $result ) && ! empty( $result['field'] ) && is_array( $result['field'] ) ) : ?>
+				<p class="wd-seo-speed-crux">
+					<?php
+					$bits = array();
+					foreach ( array( 'lcp' => 'LCP', 'inp' => 'INP', 'cls' => 'CLS' ) as $metric => $metric_label ) {
+						if ( empty( $result['field'][ $metric ] ) || ! is_array( $result['field'][ $metric ] ) ) {
+							continue;
+						}
+						$value = $result['field'][ $metric ]['value'];
+						$cat   = isset( $result['field'][ $metric ]['category'] ) ? (string) $result['field'][ $metric ]['category'] : '';
+						if ( null === $value ) {
+							continue;
+						}
+						if ( 'cls' === $metric ) {
+							$shown = (string) $value;
+						} elseif ( 'lcp' === $metric ) {
+							$shown = round( ( (float) $value ) / 1000, 2 ) . ' s';
+						} else {
+							$shown = (string) (int) $value . ' ms';
+						}
+						$bits[] = $metric_label . ' ' . $shown . ( '' !== $cat ? ' (' . $cat . ')' : '' );
+					}
+					echo esc_html( $bits ? 'CrUX: ' . implode( ' · ', $bits ) : '' );
+					?>
+				</p>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Post meta box PageSpeed section.
+	 *
+	 * @param WP_Post $post Post.
+	 */
+	private static function render_pagespeed_metabox( WP_Post $post ) {
+		$url = get_permalink( $post );
+		if ( ! $url ) {
+			return;
+		}
+		if ( (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
+			$url = home_url( '/' );
+		}
+		$row = array(
+			'url'     => $url,
+			'mobile'  => WD_SEO_PageSpeed::latest( $url, 'mobile' ),
+			'desktop' => WD_SEO_PageSpeed::latest( $url, 'desktop' ),
+			'pending' => array(
+				'mobile'  => WD_SEO_PageSpeed::is_pending( $url, 'mobile' ),
+				'desktop' => WD_SEO_PageSpeed::is_pending( $url, 'desktop' ),
+			),
+		);
+		?>
+		<div class="wd-seo-speed wd-seo-speed-metabox">
+			<h3><?php esc_html_e( 'Performance', 'wd-seo' ); ?></h3>
+			<?php self::render_pagespeed_url( $row, __( 'Run now', 'wd-seo' ) ); ?>
+		</div>
+		<?php
+	}
+
 	/**
 	 * Register post meta box on all public post types.
 	 */
@@ -746,6 +992,10 @@ class WD_SEO_Admin {
 				<label><input type="checkbox" name="wd_seo_meta[nofollow]" value="1" <?php checked( $seo['nofollow'] ); ?> /> <?php esc_html_e( 'Nofollow', 'wd-seo' ); ?></label>
 				<label><input type="checkbox" name="wd_seo_meta[sitemap_exclude]" value="1" <?php checked( $seo['sitemap_exclude'] ); ?> /> <?php esc_html_e( 'Exclude from Sitemap', 'wd-seo' ); ?></label>
 			</div>
+
+			<?php if ( WD_SEO_PageSpeed::is_enabled() ) : ?>
+				<?php self::render_pagespeed_metabox( $post ); ?>
+			<?php endif; ?>
 
 			<details class="wd-seo-social-details">
 				<summary><?php esc_html_e( 'Social Overrides (Open Graph)', 'wd-seo' ); ?></summary>

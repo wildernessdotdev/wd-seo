@@ -525,6 +525,57 @@ class WD_SEO_CLI {
 
 		WP_CLI::line( wp_json_encode( $report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 	}
+
+	/**
+	 * Run or inspect PageSpeed Insights scores.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : run or status.
+	 *
+	 * [<url>]
+	 * : URL to run or inspect. Omit to use the configured URL list.
+	 *
+	 * [--strategy=<strategy>]
+	 * : mobile, desktop, or both. Default: both.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp wd-seo speed status
+	 *     wp wd-seo speed run https://example.com/ --strategy=mobile
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function speed( $args, $assoc_args ) {
+		$action = isset( $args[0] ) ? sanitize_key( $args[0] ) : 'status';
+		$url    = isset( $args[1] ) ? esc_url_raw( $args[1] ) : '';
+
+		if ( 'status' === $action ) {
+			WP_CLI::line( wp_json_encode( WD_SEO_PageSpeed::status( $url ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		if ( 'run' !== $action ) {
+			WP_CLI::error( 'Unknown speed action. Use run or status.' );
+		}
+
+		$strategy = isset( $assoc_args['strategy'] ) ? sanitize_key( $assoc_args['strategy'] ) : 'both';
+		if ( ! in_array( $strategy, array( 'mobile', 'desktop', 'both' ), true ) ) {
+			WP_CLI::error( 'Strategy must be mobile, desktop, or both.' );
+		}
+		$strategies = 'both' === $strategy ? array( 'mobile', 'desktop' ) : array( $strategy );
+		$urls       = '' !== $url ? array( $url ) : WD_SEO_PageSpeed::urls();
+		$results    = array();
+		foreach ( $urls as $item ) {
+			foreach ( $strategies as $one ) {
+				$results[] = WD_SEO_PageSpeed::run( $item, $one );
+			}
+		}
+		WP_CLI::line( wp_json_encode( $results, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+	}
+
 }
 
 WP_CLI::add_command( 'wd-seo', 'WD_SEO_CLI' );

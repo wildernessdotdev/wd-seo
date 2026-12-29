@@ -509,5 +509,81 @@ class WD_SEO_Abilities {
 				'meta'                => $readonly_meta,
 			)
 		);
+
+		// PageSpeed status.
+		wp_register_ability(
+			'wd-seo/speed-status',
+			array(
+				'label'               => __( 'Get PageSpeed Status', 'wd-seo' ),
+				'description'         => __( 'Read stored PageSpeed Insights scores, schedule, and pending runs.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'url' => array(
+							'type'        => 'string',
+							'description' => 'Optional URL to inspect.',
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input = array() ) {
+					$url = ( is_array( $input ) && ! empty( $input['url'] ) ) ? (string) $input['url'] : '';
+					return WD_SEO_PageSpeed::status( $url );
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'meta'                => $readonly_meta,
+			)
+		);
+
+		// PageSpeed run.
+		wp_register_ability(
+			'wd-seo/speed-run',
+			array(
+				'label'               => __( 'Run PageSpeed', 'wd-seo' ),
+				'description'         => __( 'Run PageSpeed Insights for one URL or the configured URL list and store compact scores.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'url'      => array(
+							'type'        => 'string',
+							'description' => 'URL to test. Omit to run the configured list.',
+						),
+						'strategy' => array(
+							'type' => 'string',
+							'enum' => array( 'mobile', 'desktop', 'both' ),
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input = array() ) {
+					$input      = is_array( $input ) ? $input : array();
+					$url        = ! empty( $input['url'] ) ? esc_url_raw( (string) $input['url'] ) : '';
+					$strategy   = ! empty( $input['strategy'] ) ? sanitize_key( (string) $input['strategy'] ) : 'both';
+					$strategies = 'both' === $strategy ? array( 'mobile', 'desktop' ) : array( WD_SEO_PageSpeed::sanitize_strategy( $strategy ) );
+					$strategies = array_values( array_filter( $strategies ) );
+					if ( ! $strategies ) {
+						return new WP_Error( 'wd_seo_speed_invalid', 'Strategy must be mobile, desktop, or both.' );
+					}
+					$urls    = '' !== $url ? array( $url ) : WD_SEO_PageSpeed::urls();
+					$results = array();
+					foreach ( $urls as $item ) {
+						foreach ( $strategies as $one ) {
+							$results[] = WD_SEO_PageSpeed::run( $item, $one );
+						}
+					}
+					return array( 'results' => $results );
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'meta'                => $write_meta,
+			)
+		);
 	}
 }
