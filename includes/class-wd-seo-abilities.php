@@ -1,0 +1,513 @@
+<?php
+/**
+ * WordPress Abilities API registrations for WD SEO (MCP Adapter 0.7.4 compatible).
+ *
+ * @package WD_SEO
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Exposes WD SEO read and write operations via the core Abilities API.
+ */
+class WD_SEO_Abilities {
+
+	/**
+	 * Hook into the core Abilities API when available.
+	 */
+	public static function init() {
+		add_action( 'wp_abilities_api_categories_init', array( __CLASS__, 'register_category' ) );
+		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
+	}
+
+	/**
+	 * Register the wd-seo ability category.
+	 */
+	public static function register_category() {
+		if ( ! function_exists( 'wp_register_ability_category' ) ) {
+			return;
+		}
+		wp_register_ability_category(
+			'wd-seo',
+			array(
+				'label'       => __( 'WD SEO', 'wd-seo' ),
+				'description' => __( 'Manage site, post, term, sitemap, llms.txt, Markdown, and audit SEO settings.', 'wd-seo' ),
+			)
+		);
+	}
+
+	/**
+	 * Register all WD SEO abilities with typed schemas, annotations, and capability checks.
+	 */
+	public static function register_abilities() {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
+
+		$readonly_meta = array(
+			'annotations'  => array(
+				'readonly'    => true,
+				'destructive' => false,
+				'idempotent'  => true,
+			),
+			'public'       => true,
+			'show_in_rest' => true,
+			'mcp'          => array( 'public' => true ),
+		);
+
+		$write_meta = array(
+			'annotations'  => array(
+				'readonly'    => false,
+				'destructive' => false,
+				'idempotent'  => true,
+			),
+			'public'       => true,
+			'show_in_rest' => true,
+			'mcp'          => array( 'public' => true ),
+		);
+
+		// 1. Get site settings.
+		wp_register_ability(
+			'wd-seo/get-site-settings',
+			array(
+				'label'               => __( 'Get WD SEO Site Settings', 'wd-seo' ),
+				'description'         => __( 'Read global WD SEO settings (titles, social, schema, sitemaps, llms.txt).', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'key' => array(
+							'type'        => 'string',
+							'description' => 'Optional single option key to fetch.',
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input = array() ) {
+					$all = WD_SEO_Options::get_all();
+					if ( is_array( $input ) && ! empty( $input['key'] ) ) {
+						$k = sanitize_key( $input['key'] );
+						if ( ! array_key_exists( $k, $all ) ) {
+							return new WP_Error( 'wd_seo_unknown_key', 'Unknown setting key.' );
+						}
+						return array( 'key' => $k, 'value' => $all[ $k ] );
+					}
+					return $all;
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'meta'                => $readonly_meta,
+			)
+		);
+
+		// 2. Update site settings.
+		wp_register_ability(
+			'wd-seo/update-site-settings',
+			array(
+				'label'               => __( 'Update WD SEO Site Settings', 'wd-seo' ),
+				'description'         => __( 'Update one or more global WD SEO settings.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'       => 'object',
+					'properties' => array(
+						'settings' => array(
+							'type'        => 'object',
+							'description' => 'Key/value pairs of WD SEO options to update.',
+						),
+					),
+					'required'   => array( 'settings' ),
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input ) {
+					if ( empty( $input['settings'] ) || ! is_array( $input['settings'] ) ) {
+						return new WP_Error( 'wd_seo_invalid_input', 'Settings object is required.' );
+					}
+					return WD_SEO_Options::update( $input['settings'] );
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'meta'                => $write_meta,
+			)
+		);
+
+		// 3. Get post SEO.
+		wp_register_ability(
+			'wd-seo/get-post-seo',
+			array(
+				'label'               => __( 'Get Post SEO', 'wd-seo' ),
+				'description'         => __( 'Read WD SEO metadata and resolved title/description for a post or page.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'post_id' => array(
+							'type'        => 'integer',
+							'description' => 'Post ID.',
+						),
+					),
+					'required'             => array( 'post_id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input ) {
+					$post = get_post( absint( $input['post_id'] ) );
+					if ( ! ( $post instanceof WP_Post ) ) {
+						return new WP_Error( 'wd_seo_not_found', 'Post not found.' );
+					}
+					return array(
+						'post_id'              => $post->ID,
+						'post_type'            => $post->post_type,
+						'meta'                 => WD_SEO_Meta::get_post_seo( $post->ID ),
+						'resolved_title'       => WD_SEO_Meta::resolve_post_title( $post ),
+						'resolved_description' => WD_SEO_Meta::resolve_post_description( $post ),
+					);
+				},
+				'permission_callback' => function ( $input ) {
+					$post_id = is_array( $input ) && isset( $input['post_id'] ) ? absint( $input['post_id'] ) : 0;
+					return $post_id ? current_user_can( 'edit_post', $post_id ) : current_user_can( 'edit_posts' );
+				},
+				'meta'                => $readonly_meta,
+			)
+		);
+
+		// 4. Update post SEO.
+		wp_register_ability(
+			'wd-seo/update-post-seo',
+			array(
+				'label'               => __( 'Update Post SEO', 'wd-seo' ),
+				'description'         => __( 'Update SEO title, description, canonical, robots, Open Graph, or sitemap exclusion on a post.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'post_id'         => array( 'type' => 'integer' ),
+						'title'           => array( 'type' => 'string' ),
+						'description'     => array( 'type' => 'string' ),
+						'canonical'       => array( 'type' => 'string' ),
+						'noindex'         => array( 'type' => 'boolean' ),
+						'nofollow'        => array( 'type' => 'boolean' ),
+						'og_title'        => array( 'type' => 'string' ),
+						'og_description'  => array( 'type' => 'string' ),
+						'og_image'        => array( 'type' => 'string' ),
+						'sitemap_exclude' => array( 'type' => 'boolean' ),
+					),
+					'required'             => array( 'post_id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input ) {
+					$post_id = absint( $input['post_id'] );
+					$post    = get_post( $post_id );
+					if ( ! ( $post instanceof WP_Post ) ) {
+						return new WP_Error( 'wd_seo_not_found', 'Post not found.' );
+					}
+					unset( $input['post_id'] );
+					return array(
+						'post_id' => $post_id,
+						'meta'    => WD_SEO_Meta::update_post_seo( $post_id, $input ),
+					);
+				},
+				'permission_callback' => function ( $input ) {
+					$post_id = is_array( $input ) && isset( $input['post_id'] ) ? absint( $input['post_id'] ) : 0;
+					return $post_id ? current_user_can( 'edit_post', $post_id ) : false;
+				},
+				'meta'                => $write_meta,
+			)
+		);
+
+		// 5. Get term SEO.
+		wp_register_ability(
+			'wd-seo/get-term-seo',
+			array(
+				'label'               => __( 'Get Term SEO', 'wd-seo' ),
+				'description'         => __( 'Read WD SEO metadata and resolved title/description for a taxonomy term.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'term_id' => array( 'type' => 'integer' ),
+					),
+					'required'             => array( 'term_id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input ) {
+					$term = get_term( absint( $input['term_id'] ) );
+					if ( ! ( $term instanceof WP_Term ) ) {
+						return new WP_Error( 'wd_seo_not_found', 'Term not found.' );
+					}
+					return array(
+						'term_id'              => $term->term_id,
+						'taxonomy'             => $term->taxonomy,
+						'meta'                 => WD_SEO_Meta::get_term_seo( $term->term_id ),
+						'resolved_title'       => WD_SEO_Meta::resolve_term_title( $term ),
+						'resolved_description' => WD_SEO_Meta::resolve_term_description( $term ),
+					);
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_categories' );
+				},
+				'meta'                => $readonly_meta,
+			)
+		);
+
+		// 6. Update term SEO.
+		wp_register_ability(
+			'wd-seo/update-term-seo',
+			array(
+				'label'               => __( 'Update Term SEO', 'wd-seo' ),
+				'description'         => __( 'Update SEO metadata on a taxonomy term.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'term_id'         => array( 'type' => 'integer' ),
+						'title'           => array( 'type' => 'string' ),
+						'description'     => array( 'type' => 'string' ),
+						'canonical'       => array( 'type' => 'string' ),
+						'noindex'         => array( 'type' => 'boolean' ),
+						'nofollow'        => array( 'type' => 'boolean' ),
+						'og_title'        => array( 'type' => 'string' ),
+						'og_description'  => array( 'type' => 'string' ),
+						'og_image'        => array( 'type' => 'string' ),
+						'sitemap_exclude' => array( 'type' => 'boolean' ),
+					),
+					'required'             => array( 'term_id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input ) {
+					$term_id = absint( $input['term_id'] );
+					$term    = get_term( $term_id );
+					if ( ! ( $term instanceof WP_Term ) ) {
+						return new WP_Error( 'wd_seo_not_found', 'Term not found.' );
+					}
+					unset( $input['term_id'] );
+					return array(
+						'term_id' => $term_id,
+						'meta'    => WD_SEO_Meta::update_term_seo( $term_id, $input ),
+					);
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_categories' );
+				},
+				'meta'                => $write_meta,
+			)
+		);
+
+		// 7. Get sitemap config.
+		wp_register_ability(
+			'wd-seo/get-sitemap-config',
+			array(
+				'label'               => __( 'Get Sitemap Configuration', 'wd-seo' ),
+				'description'         => __( 'Read WD SEO sitemap status and exclusions.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function () {
+					return WD_SEO_Sitemap::get_config();
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'meta'                => $readonly_meta,
+			)
+		);
+
+		// 8. Update sitemap config.
+		wp_register_ability(
+			'wd-seo/update-sitemap-config',
+			array(
+				'label'               => __( 'Update Sitemap Configuration', 'wd-seo' ),
+				'description'         => __( 'Update sitemap enablement or post type/taxonomy/post/term exclusions.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'sitemap_enabled'            => array( 'type' => 'boolean' ),
+						'sitemap_exclude_users'      => array( 'type' => 'boolean' ),
+						'sitemap_exclude_post_types' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+						'sitemap_exclude_taxonomies' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+						'sitemap_exclude_posts'      => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'integer' ),
+						),
+						'sitemap_exclude_terms'      => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'integer' ),
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input ) {
+					WD_SEO_Options::update( is_array( $input ) ? $input : array() );
+					return WD_SEO_Sitemap::get_config();
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'meta'                => $write_meta,
+			)
+		);
+
+		// 9. Preview llms.txt / llms-full.txt.
+		wp_register_ability(
+			'wd-seo/preview-llms',
+			array(
+				'label'               => __( 'Preview llms.txt', 'wd-seo' ),
+				'description'         => __( 'Preview the generated /llms.txt or /llms-full.txt output.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'full' => array(
+							'type'        => 'boolean',
+							'description' => 'Set true to preview llms-full.txt.',
+							'default'     => false,
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'file'    => array( 'type' => 'string' ),
+						'bytes'   => array( 'type' => 'integer' ),
+						'content' => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => function ( $input = array() ) {
+					$full = is_array( $input ) && ! empty( $input['full'] );
+					$text = $full ? WD_SEO_LLMS::generate_llms_full_txt( true ) : WD_SEO_LLMS::generate_llms_txt( true );
+					return array(
+						'file'    => $full ? '/llms-full.txt' : '/llms.txt',
+						'bytes'   => strlen( $text ),
+						'content' => $text,
+					);
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'edit_posts' );
+				},
+				'meta'                => $readonly_meta,
+			)
+		);
+
+		// 10. Regenerate llms.txt caches.
+		wp_register_ability(
+			'wd-seo/regenerate-llms',
+			array(
+				'label'               => __( 'Regenerate llms.txt', 'wd-seo' ),
+				'description'         => __( 'Flush and regenerate /llms.txt and /llms-full.txt caches.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'llms_bytes'      => array( 'type' => 'integer' ),
+						'llms_full_bytes' => array( 'type' => 'integer' ),
+					),
+				),
+				'execute_callback'    => function () {
+					return WD_SEO_LLMS::regenerate();
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'meta'                => $write_meta,
+			)
+		);
+
+		// 11. Preview Markdown for a post/page.
+		wp_register_ability(
+			'wd-seo/preview-markdown',
+			array(
+				'label'               => __( 'Preview Post Markdown', 'wd-seo' ),
+				'description'         => __( 'Preview the rendered Markdown document for a post or page by ID or slug.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'post_id' => array( 'type' => 'integer' ),
+						'slug'    => array( 'type' => 'string' ),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'post_id'  => array( 'type' => 'integer' ),
+						'md_url'   => array( 'type' => 'string' ),
+						'markdown' => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => function ( $input ) {
+					$post = null;
+					if ( ! empty( $input['post_id'] ) ) {
+						$post = get_post( absint( $input['post_id'] ) );
+					} elseif ( ! empty( $input['slug'] ) ) {
+						$post = WD_SEO_Markdown::find_by_slug( sanitize_text_field( $input['slug'] ) );
+					}
+					if ( ! ( $post instanceof WP_Post ) ) {
+						return new WP_Error( 'wd_seo_not_found', 'Post not found.' );
+					}
+					return array(
+						'post_id'  => $post->ID,
+						'md_url'   => WD_SEO_Markdown::get_md_url( $post ),
+						'markdown' => WD_SEO_Markdown::render_document( $post ),
+					);
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'edit_posts' );
+				},
+				'meta'                => $readonly_meta,
+			)
+		);
+
+		// 12. Audit missing/duplicate titles and descriptions.
+		wp_register_ability(
+			'wd-seo/audit',
+			array(
+				'label'               => __( 'Run WD SEO Audit', 'wd-seo' ),
+				'description'         => __( 'Audit published posts/pages/CPTs for missing or duplicate SEO titles and descriptions.', 'wd-seo' ),
+				'category'            => 'wd-seo',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'post_types' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array( 'type' => 'object' ),
+				'execute_callback'    => function ( $input = array() ) {
+					$pts = ( is_array( $input ) && ! empty( $input['post_types'] ) && is_array( $input['post_types'] ) ) ? $input['post_types'] : array();
+					return WD_SEO_Audit::run( $pts );
+				},
+				'permission_callback' => function () {
+					return current_user_can( 'edit_posts' );
+				},
+				'meta'                => $readonly_meta,
+			)
+		);
+	}
+}

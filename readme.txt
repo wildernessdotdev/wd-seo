@@ -1,0 +1,45 @@
+=== WD SEO ===
+Contributors: wildernessdev
+Tags: seo, llms.txt, markdown, schema, sitemap, wp-cli, mcp
+Requires at least: 6.6
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPL-2.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Lean, standard WordPress SEO by WD — modern search engine essentials plus /llms.txt, Markdown endpoints, WP-CLI, REST meta, and Abilities API.
+
+== Description ==
+
+WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev (WD). It keeps only what Google, Bing, DuckDuckGo, and Brave actually use today, and adds first-class AI-agent support without upsells, notices, dashboard widgets, readability scores, or admin bar clutter.
+
+= What is included =
+* **Titles & Meta Descriptions**: Per-site, per-post-type, per-taxonomy, and per-item overrides with clean fallbacks.
+* **Canonicals & Robots**: Clean canonical URLs and robots directives (noindex/nofollow + max-snippet/max-image-preview/max-video-preview).
+* **Open Graph & X/Twitter Cards**: Clean social tags with featured image and site icon fallbacks.
+* **Lean JSON-LD Schema Graph**: WebSite, Organization/Person, WebPage, BreadcrumbList, and Article (with text/markdown encoding MediaObject).
+* **XML Sitemap Controls**: Built on WordPress core wp-sitemap.xml with per-post-type, per-taxonomy, per-post, and per-term exclusions, automatic noindex exclusion, and optional /sitemap_index.xml redirect.
+* **AI-Agent Layer**: Generates /llms.txt and /llms-full.txt, serves Markdown copies (.md URLs, ?format=markdown, Accept: text/markdown), and advertises them via HTML <link> and HTTP Link headers.
+* **Plugin Extensibility**: Other WD plugins (such as WD Forms) can append links to /llms.txt via the `wd_seo_llms_links`, `wd_seo_llms_intro_links`, and `wd_seo_llms_sections` filters.
+* **Agent Controls**: Full WP-CLI (`wp wd-seo`), REST API (`register_meta` with `show_in_rest`), and WordPress Abilities API registrations for MCP Adapter.
+
+== Filters ==
+
+* `wd_seo_llms_links` — Append structured links (`title`, `url`, `description`, optional `section`) to `/llms.txt`.
+* `wd_seo_llms_intro_links` — Append bullet lines under "How to read this site as an agent" in `/llms.txt`.
+* `wd_seo_llms_sections` — Append custom sections (`heading`, `lines`) before `## Optional`.
+* `wd_seo_llms_full_intro` — Prepend extra intro lines in `/llms-full.txt`.
+* `wd_seo_llms_txt` / `wd_seo_llms_full_txt` — Filter final generated text.
+* `wd_seo_schema_graph` — Filter the JSON-LD `@graph` array.
+* `wd_seo_markdown_post_types` — Filter post types exposing Markdown endpoints.
+
+== Changelog ==
+
+= 0.1.0 =
+* Initial working prototype release.
+* Titles, meta descriptions, canonicals, robots, Open Graph, X cards, and lean JSON-LD @graph.
+* Core wp-sitemap.xml filtering and /sitemap_index.xml redirect.
+* /llms.txt, /llms-full.txt, and .md / ?format=markdown / Accept: text/markdown endpoints.
+* Clean native Settings -> WD SEO admin UI, post meta box, and term edit fields.
+* WP-CLI (`wp wd-seo`), REST `register_meta`, and Abilities API registrations.

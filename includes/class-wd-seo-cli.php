@@ -1,0 +1,530 @@
+<?php
+/**
+ * WP-CLI commands for WD SEO (wp wd-seo ...).
+ *
+ * @package WD_SEO
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+if ( ! class_exists( 'WP_CLI' ) ) {
+	return;
+}
+
+/**
+ * Manage WD SEO site settings, post/term/CPT SEO metadata, sitemaps, llms.txt, Markdown, and audits.
+ */
+class WD_SEO_CLI {
+
+	/**
+	 * Get or set site-level WD SEO settings.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : Action to perform: get or set.
+	 *
+	 * [<key>]
+	 * : Option key (required for set; optional for get).
+	 *
+	 * [<value>]
+	 * : Value to set (JSON supported for arrays/booleans).
+	 *
+	 * [--format=<format>]
+	 * : Output format for get (json, table). Default: json.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp wd-seo site get
+	 *     wp wd-seo site get home_description
+	 *     wp wd-seo site set home_description "Lean WordPress engineering notes."
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function site( $args, $assoc_args ) {
+		$action = isset( $args[0] ) ? $args[0] : 'get';
+		$format = isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'json';
+
+		if ( 'get' === $action ) {
+			$all = WD_SEO_Options::get_all();
+			if ( isset( $args[1] ) ) {
+				$key = sanitize_key( $args[1] );
+				if ( ! array_key_exists( $key, $all ) ) {
+					WP_CLI::error( "Unknown option key: {$key}" );
+				}
+				WP_CLI::line( wp_json_encode( $all[ $key ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+				return;
+			}
+			if ( 'table' === $format ) {
+				$rows = array();
+				foreach ( $all as $k => $v ) {
+					$rows[] = array(
+						'key'   => $k,
+						'value' => is_scalar( $v ) ? ( is_bool( $v ) ? ( $v ? 'true' : 'false' ) : (string) $v ) : wp_json_encode( $v ),
+					);
+				}
+				WP_CLI\Utils\format_items( 'table', $rows, array( 'key', 'value' ) );
+			} else {
+				WP_CLI::line( wp_json_encode( $all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			}
+			return;
+		}
+
+		if ( 'set' === $action ) {
+			if ( count( $args ) < 3 ) {
+				WP_CLI::error( 'Usage: wp wd-seo site set <key> <value>' );
+			}
+			$key      = sanitize_key( $args[1] );
+			$defaults = WD_SEO_Options::defaults();
+			if ( ! array_key_exists( $key, $defaults ) ) {
+				WP_CLI::error( "Unknown option key: {$key}" );
+			}
+			$raw = $args[2];
+			if ( is_bool( $defaults[ $key ] ) ) {
+				$val = filter_var( $raw, FILTER_VALIDATE_BOOLEAN );
+			} elseif ( is_array( $defaults[ $key ] ) ) {
+				$decoded = json_decode( $raw, true );
+				$val     = is_array( $decoded ) ? $decoded : array_map( 'trim', explode( ',', $raw ) );
+			} else {
+				$val = $raw;
+			}
+			WD_SEO_Options::update( array( $key => $val ) );
+			WP_CLI::success( "Updated site option '{$key}'." );
+			return;
+		}
+
+		WP_CLI::error( "Unknown site action: {$action}. Use get or set." );
+	}
+
+	/**
+	 * Get or set SEO fields for a single post or page.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : get or set.
+	 *
+	 * <post_id>
+	 * : Post ID.
+	 *
+	 * [--title=<title>]
+	 * : Custom SEO title.
+	 *
+	 * [--description=<description>]
+	 * : Custom meta description.
+	 *
+	 * [--canonical=<url>]
+	 * : Custom canonical URL.
+	 *
+	 * [--noindex=<bool>]
+	 * : Set noindex (0 or 1).
+	 *
+	 * [--nofollow=<bool>]
+	 * : Set nofollow (0 or 1).
+	 *
+	 * [--og-title=<title>]
+	 * : Custom Open Graph title.
+	 *
+	 * [--og-description=<description>]
+	 * : Custom Open Graph description.
+	 *
+	 * [--og-image=<url>]
+	 * : Custom Open Graph image URL.
+	 *
+	 * [--sitemap-exclude=<bool>]
+	 * : Exclude from sitemap (0 or 1).
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function post( $args, $assoc_args ) {
+		if ( count( $args ) < 2 ) {
+			WP_CLI::error( 'Usage: wp wd-seo post <get|set> <post_id> [--field=value]' );
+		}
+		$action  = $args[0];
+		$post_id = absint( $args[1] );
+		$post    = get_post( $post_id );
+		if ( ! ( $post instanceof WP_Post ) ) {
+			WP_CLI::error( "Post {$post_id} not found." );
+		}
+
+		if ( 'get' === $action ) {
+			$data = array(
+				'id'                   => $post->ID,
+				'post_type'            => $post->post_type,
+				'meta'                 => WD_SEO_Meta::get_post_seo( $post->ID ),
+				'resolved_title'       => WD_SEO_Meta::resolve_post_title( $post ),
+				'resolved_description' => WD_SEO_Meta::resolve_post_description( $post ),
+			);
+			WP_CLI::line( wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		if ( 'set' === $action ) {
+			$map     = array(
+				'title'           => 'title',
+				'description'     => 'description',
+				'canonical'       => 'canonical',
+				'noindex'         => 'noindex',
+				'nofollow'        => 'nofollow',
+				'og-title'        => 'og_title',
+				'og-description'  => 'og_description',
+				'og-image'        => 'og_image',
+				'sitemap-exclude' => 'sitemap_exclude',
+			);
+			$updates = array();
+			foreach ( $map as $flag => $field ) {
+				if ( isset( $assoc_args[ $flag ] ) ) {
+					$updates[ $field ] = $assoc_args[ $flag ];
+				}
+			}
+			if ( empty( $updates ) ) {
+				WP_CLI::error( 'No fields provided to update.' );
+			}
+			$updated = WD_SEO_Meta::update_post_seo( $post->ID, $updates );
+			WP_CLI::success( "Updated SEO fields for post {$post->ID}." );
+			WP_CLI::line( wp_json_encode( $updated, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		WP_CLI::error( "Unknown post action: {$action}. Use get or set." );
+	}
+
+	/**
+	 * Get or set SEO fields for a taxonomy term.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : get or set.
+	 *
+	 * <term_id>
+	 * : Term ID.
+	 *
+	 * [--title=<title>]
+	 * : Custom SEO title.
+	 *
+	 * [--description=<description>]
+	 * : Custom meta description.
+	 *
+	 * [--canonical=<url>]
+	 * : Custom canonical URL.
+	 *
+	 * [--noindex=<bool>]
+	 * : Set noindex (0 or 1).
+	 *
+	 * [--nofollow=<bool>]
+	 * : Set nofollow (0 or 1).
+	 *
+	 * [--og-title=<title>]
+	 * : Custom OG title.
+	 *
+	 * [--og-description=<description>]
+	 * : Custom OG description.
+	 *
+	 * [--og-image=<url>]
+	 * : Custom OG image URL.
+	 *
+	 * [--sitemap-exclude=<bool>]
+	 * : Exclude from sitemap (0 or 1).
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function term( $args, $assoc_args ) {
+		if ( count( $args ) < 2 ) {
+			WP_CLI::error( 'Usage: wp wd-seo term <get|set> <term_id> [--field=value]' );
+		}
+		$action  = $args[0];
+		$term_id = absint( $args[1] );
+		$term    = get_term( $term_id );
+		if ( ! ( $term instanceof WP_Term ) ) {
+			WP_CLI::error( "Term {$term_id} not found." );
+		}
+
+		if ( 'get' === $action ) {
+			$data = array(
+				'term_id'              => $term->term_id,
+				'taxonomy'             => $term->taxonomy,
+				'meta'                 => WD_SEO_Meta::get_term_seo( $term->term_id ),
+				'resolved_title'       => WD_SEO_Meta::resolve_term_title( $term ),
+				'resolved_description' => WD_SEO_Meta::resolve_term_description( $term ),
+			);
+			WP_CLI::line( wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		if ( 'set' === $action ) {
+			$map     = array(
+				'title'           => 'title',
+				'description'     => 'description',
+				'canonical'       => 'canonical',
+				'noindex'         => 'noindex',
+				'nofollow'        => 'nofollow',
+				'og-title'        => 'og_title',
+				'og-description'  => 'og_description',
+				'og-image'        => 'og_image',
+				'sitemap-exclude' => 'sitemap_exclude',
+			);
+			$updates = array();
+			foreach ( $map as $flag => $field ) {
+				if ( isset( $assoc_args[ $flag ] ) ) {
+					$updates[ $field ] = $assoc_args[ $flag ];
+				}
+			}
+			if ( empty( $updates ) ) {
+				WP_CLI::error( 'No fields provided to update.' );
+			}
+			$updated = WD_SEO_Meta::update_term_seo( $term->term_id, $updates );
+			WP_CLI::success( "Updated SEO fields for term {$term->term_id}." );
+			WP_CLI::line( wp_json_encode( $updated, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		WP_CLI::error( "Unknown term action: {$action}. Use get or set." );
+	}
+
+	/**
+	 * Get or set defaults for a post type (including CPTs).
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : get or set.
+	 *
+	 * <post_type>
+	 * : Post type slug.
+	 *
+	 * [--title-template=<template>]
+	 * : Title template (e.g. "%%title%% %%sep%% %%sitename%%").
+	 *
+	 * [--noindex=<bool>]
+	 * : Default noindex (0 or 1).
+	 *
+	 * [--sitemap-exclude=<bool>]
+	 * : Exclude post type from sitemap (0 or 1).
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function cpt( $args, $assoc_args ) {
+		if ( count( $args ) < 2 ) {
+			WP_CLI::error( 'Usage: wp wd-seo cpt <get|set> <post_type>' );
+		}
+		$action = $args[0];
+		$pt     = sanitize_key( $args[1] );
+		if ( ! post_type_exists( $pt ) ) {
+			WP_CLI::error( "Post type '{$pt}' does not exist." );
+		}
+
+		$templates = (array) WD_SEO_Options::get( 'post_type_templates', array() );
+		$noindex   = (array) WD_SEO_Options::get( 'noindex_post_types', array() );
+		$excluded  = (array) WD_SEO_Options::get( 'sitemap_exclude_post_types', array() );
+
+		if ( 'get' === $action ) {
+			$data = array(
+				'post_type'       => $pt,
+				'title_template'  => isset( $templates[ $pt ] ) ? $templates[ $pt ] : '%%title%% %%sep%% %%sitename%%',
+				'noindex'         => in_array( $pt, $noindex, true ),
+				'sitemap_exclude' => in_array( $pt, $excluded, true ),
+			);
+			WP_CLI::line( wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		if ( 'set' === $action ) {
+			$updates = array();
+			if ( isset( $assoc_args['title-template'] ) ) {
+				$templates[ $pt ]               = sanitize_text_field( $assoc_args['title-template'] );
+				$updates['post_type_templates'] = $templates;
+			}
+			if ( isset( $assoc_args['noindex'] ) ) {
+				$flag = filter_var( $assoc_args['noindex'], FILTER_VALIDATE_BOOLEAN );
+				if ( $flag ) {
+					$noindex[] = $pt;
+				} else {
+					$noindex = array_diff( $noindex, array( $pt ) );
+				}
+				$updates['noindex_post_types'] = array_values( array_unique( $noindex ) );
+			}
+			if ( isset( $assoc_args['sitemap-exclude'] ) ) {
+				$flag = filter_var( $assoc_args['sitemap-exclude'], FILTER_VALIDATE_BOOLEAN );
+				if ( $flag ) {
+					$excluded[] = $pt;
+				} else {
+					$excluded = array_diff( $excluded, array( $pt ) );
+				}
+				$updates['sitemap_exclude_post_types'] = array_values( array_unique( $excluded ) );
+			}
+			if ( empty( $updates ) ) {
+				WP_CLI::error( 'No fields provided to update.' );
+			}
+			WD_SEO_Options::update( $updates );
+			WP_CLI::success( "Updated CPT SEO settings for '{$pt}'." );
+			return;
+		}
+
+		WP_CLI::error( "Unknown cpt action: {$action}. Use get or set." );
+	}
+
+	/**
+	 * Inspect or modify sitemap include/exclude rules.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : status, include, or exclude.
+	 *
+	 * [<type>]
+	 * : Target type for include/exclude: post, term, post_type, or taxonomy.
+	 *
+	 * [<target>]
+	 * : Post ID, term ID, post type slug, or taxonomy slug.
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function sitemap( $args, $assoc_args ) {
+		$action = isset( $args[0] ) ? $args[0] : 'status';
+
+		if ( 'status' === $action ) {
+			WP_CLI::line( wp_json_encode( WD_SEO_Sitemap::get_config(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		if ( ! in_array( $action, array( 'include', 'exclude' ), true ) || count( $args ) < 3 ) {
+			WP_CLI::error( 'Usage: wp wd-seo sitemap <status|include|exclude> [post|term|post_type|taxonomy] [id_or_slug]' );
+		}
+
+		$type    = sanitize_key( $args[1] );
+		$target  = $args[2];
+		$exclude = ( 'exclude' === $action );
+
+		if ( 'post' === $type ) {
+			$id = absint( $target );
+			WD_SEO_Meta::update_post_seo( $id, array( 'sitemap_exclude' => $exclude ) );
+			WP_CLI::success( sprintf( 'Post %d %s sitemap.', $id, $exclude ? 'excluded from' : 'included in' ) );
+			return;
+		}
+		if ( 'term' === $type ) {
+			$id = absint( $target );
+			WD_SEO_Meta::update_term_seo( $id, array( 'sitemap_exclude' => $exclude ) );
+			WP_CLI::success( sprintf( 'Term %d %s sitemap.', $id, $exclude ? 'excluded from' : 'included in' ) );
+			return;
+		}
+		if ( 'post_type' === $type ) {
+			$list = (array) WD_SEO_Options::get( 'sitemap_exclude_post_types', array() );
+			$slug = sanitize_key( $target );
+			$list = $exclude ? array_unique( array_merge( $list, array( $slug ) ) ) : array_diff( $list, array( $slug ) );
+			WD_SEO_Options::update( array( 'sitemap_exclude_post_types' => array_values( $list ) ) );
+			WP_CLI::success( sprintf( "Post type '%s' %s sitemap.", $slug, $exclude ? 'excluded from' : 'included in' ) );
+			return;
+		}
+		if ( 'taxonomy' === $type ) {
+			$list = (array) WD_SEO_Options::get( 'sitemap_exclude_taxonomies', array() );
+			$slug = sanitize_key( $target );
+			$list = $exclude ? array_unique( array_merge( $list, array( $slug ) ) ) : array_diff( $list, array( $slug ) );
+			WD_SEO_Options::update( array( 'sitemap_exclude_taxonomies' => array_values( $list ) ) );
+			WP_CLI::success( sprintf( "Taxonomy '%s' %s sitemap.", $slug, $exclude ? 'excluded from' : 'included in' ) );
+			return;
+		}
+
+		WP_CLI::error( "Unknown sitemap target type: {$type}." );
+	}
+
+	/**
+	 * Regenerate or preview /llms.txt and /llms-full.txt.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : regenerate or preview.
+	 *
+	 * [--full]
+	 * : Preview llms-full.txt instead of llms.txt.
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function llms( $args, $assoc_args ) {
+		$action = isset( $args[0] ) ? $args[0] : 'preview';
+
+		if ( 'regenerate' === $action ) {
+			$stats = WD_SEO_LLMS::regenerate();
+			WP_CLI::success( sprintf( 'Regenerated llms.txt (%d bytes) and llms-full.txt (%d bytes).', $stats['llms_bytes'], $stats['llms_full_bytes'] ) );
+			return;
+		}
+
+		if ( 'preview' === $action ) {
+			$full = isset( $assoc_args['full'] );
+			$text = $full ? WD_SEO_LLMS::generate_llms_full_txt( true ) : WD_SEO_LLMS::generate_llms_txt( true );
+			WP_CLI::line( $text );
+			return;
+		}
+
+		WP_CLI::error( "Unknown llms action: {$action}. Use regenerate or preview." );
+	}
+
+	/**
+	 * Preview rendered Markdown for a post or page by ID or slug.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : preview.
+	 *
+	 * <id_or_slug>
+	 * : Post ID or slug.
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function markdown( $args, $assoc_args ) {
+		if ( count( $args ) < 2 || 'preview' !== $args[0] ) {
+			WP_CLI::error( 'Usage: wp wd-seo markdown preview <id_or_slug>' );
+		}
+		$target = $args[1];
+		$post   = is_numeric( $target ) ? get_post( absint( $target ) ) : WD_SEO_Markdown::find_by_slug( $target );
+		if ( ! ( $post instanceof WP_Post ) ) {
+			WP_CLI::error( "Post '{$target}' not found." );
+		}
+		WP_CLI::line( WD_SEO_Markdown::render_document( $post ) );
+	}
+
+	/**
+	 * Audit published content for missing or duplicate titles and descriptions.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--post-type=<types>]
+	 * : Comma-separated post types. Defaults to all public non-attachment post types.
+	 *
+	 * [--format=<format>]
+	 * : Output format (json, summary). Default: json.
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function audit( $args, $assoc_args ) {
+		$types  = isset( $assoc_args['post-type'] ) ? array_map( 'trim', explode( ',', $assoc_args['post-type'] ) ) : array();
+		$report = WD_SEO_Audit::run( $types );
+		$format = isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'json';
+
+		if ( 'summary' === $format ) {
+			$rows = array();
+			foreach ( $report['summary'] as $metric => $count ) {
+				$rows[] = array(
+					'metric' => $metric,
+					'count'  => $count,
+				);
+			}
+			WP_CLI\Utils\format_items( 'table', $rows, array( 'metric', 'count' ) );
+			return;
+		}
+
+		WP_CLI::line( wp_json_encode( $report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+	}
+}
+
+WP_CLI::add_command( 'wd-seo', 'WD_SEO_CLI' );

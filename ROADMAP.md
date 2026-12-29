@@ -1,0 +1,23 @@
+# WD SEO Roadmap
+
+Lean, standard, agent-friendly WordPress SEO plugin by Wilderness Dev (`wd-seo`).
+
+## Ideas
+- One-click migration/import tool for The SEO Framework and Yoast meta keys (`wp wd-seo import tsf|yoast`).
+- Block Editor sidebar panel (Document Setting Panel) alongside the classic meta box.
+- Optional `robots.txt` editor tab (or hookable AI-crawler rules preset).
+- Automatic social image card generator fallback (or WP Media Library picker button for OG image URLs).
+- Search Console / Analytics feedback loop helper ability (accepting CTR/impression data to flag pages needing title/description rewrites).
+- Per-post `llms.txt` exclude checkbox.
+
+## Planned
+- PHPCS / WPCS automated check in CI and release zip packaging script.
+- WooCommerce product schema support (only when WooCommerce is active).
+- Breadcrumb block or shortcode backed by the same BreadcrumbList logic.
+
+## Done
+- **v0.1.0**: Core SEO head tags (titles, descriptions, canonicals, robots, OG/X cards, lean JSON-LD @graph).
+- **v0.1.0**: Core `wp-sitemap.xml` filtering (post types, taxonomies, single posts/terms, noindex respect, `/sitemap_index.xml` alias).
+- **v0.1.0**: AI-agent layer (`/llms.txt`, `/llms-full.txt`, `.md` / `?format=markdown` / `Accept: text/markdown`, `Link` headers, `wd_seo_llms_links` filter).
+- **v0.1.0**: Clean native admin UI (Redirection style benchmark), post meta box, and term edit fields.
+- **v0.1.0**: WP-CLI (`wp wd-seo`), REST `register_meta` (`show_in_rest`), and WordPress Abilities API registrations for MCP Adapter 0.7.4.
