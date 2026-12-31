@@ -3,7 +3,7 @@
 Lean, standard, agent-friendly WordPress SEO plugin by wilderness.dev (`wd-seo`).
 
 ## Ideas
-- One-click migration/import tool for The SEO Framework and Yoast meta keys (`wp wd-seo import tsf|yoast`).
+- Import tool for The SEO Framework meta keys (`wp wd-seo import tsf`).
 - Block Editor sidebar panel (Document Setting Panel) alongside the classic meta box.
 - Optional `robots.txt` editor tab (or hookable AI-crawler rules preset).
 - Automatic social image card generator fallback (or WP Media Library picker button for OG image URLs).
@@ -16,6 +16,7 @@ Lean, standard, agent-friendly WordPress SEO plugin by wilderness.dev (`wd-seo`)
 - Breadcrumb block or shortcode backed by the same BreadcrumbList logic.
 
 ## Done
+- **v0.6.0**: Yoast SEO importer in admin (Audit tab) and WP-CLI, Yoast sitemap redirects, install and agent docs.
 - **v0.5.4**: Help notes for post and term SEO fields; moved and restyled the Check PageSpeed button.
 - **v0.5.3**: Replaced the personal name in both README screenshots with wilderness.dev.
 - **v0.5.2**: AI & llms.txt help notes and Fill from site suggestions.

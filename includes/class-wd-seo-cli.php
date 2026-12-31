@@ -653,6 +653,107 @@ class WD_SEO_CLI {
 		}
 		WP_CLI::line( wp_json_encode( $results, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 	}
+	/**
+	 * Import SEO data from Yoast SEO.
+	 *
+	 * Yoast data is read only and never modified or deleted. Fields that already
+	 * have a WD SEO value are skipped unless --overwrite is passed. Values that
+	 * use Yoast variables WD SEO cannot render are not imported and are listed.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <source>
+	 * : Import source. Only "yoast" is supported.
+	 *
+	 * [--dry-run]
+	 * : Show what would be imported without writing anything.
+	 *
+	 * [--overwrite]
+	 * : Replace WD SEO values that are already set.
+	 *
+	 * [--post-type=<type>]
+	 * : Import only posts of this post type. Site settings and terms are skipped.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp wd-seo import yoast --dry-run
+	 *     wp wd-seo import yoast
+	 *     wp wd-seo import yoast --overwrite --post-type=post
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function import( $args, $assoc_args ) {
+		$source = isset( $args[0] ) ? strtolower( (string) $args[0] ) : '';
+		if ( 'yoast' !== $source ) {
+			WP_CLI::error( 'Unknown import source. Use: wp wd-seo import yoast' );
+		}
+		if ( ! WD_SEO_Import_Yoast::has_yoast_data() ) {
+			WP_CLI::warning( 'No Yoast SEO data was found on this site.' );
+			return;
+		}
+
+		$dry_run   = ! empty( $assoc_args['dry-run'] );
+		$post_type = isset( $assoc_args['post-type'] ) ? sanitize_key( $assoc_args['post-type'] ) : '';
+		if ( '' !== $post_type && ! post_type_exists( $post_type ) ) {
+			WP_CLI::error( sprintf( 'Unknown post type "%s".', $post_type ) );
+		}
+		$import_args = array(
+			'overwrite' => ! empty( $assoc_args['overwrite'] ),
+			'post_type' => $post_type,
+		);
+
+		$preview = WD_SEO_Import_Yoast::preview( $import_args );
+		$rows    = array(
+			array(
+				'item'    => 'Posts',
+				'found'   => $preview['posts'],
+				'fields'  => $preview['post_fields'],
+				'skipped' => $preview['post_skipped'],
+			),
+			array(
+				'item'    => 'Terms',
+				'found'   => $preview['terms'],
+				'fields'  => $preview['term_fields'],
+				'skipped' => $preview['term_skipped'],
+			),
+			array(
+				'item'    => 'Site settings',
+				'found'   => '',
+				'fields'  => $preview['site_fields'],
+				'skipped' => $preview['site_skipped'],
+			),
+		);
+		WP_CLI\Utils\format_items( 'table', $rows, array( 'item', 'found', 'fields', 'skipped' ) );
+
+		foreach ( $preview['unconvertible'] as $note ) {
+			WP_CLI::warning( 'Not imported, cannot convert: ' . $note );
+		}
+		foreach ( $preview['unmapped'] as $note ) {
+			WP_CLI::log( 'Not mapped: ' . $note );
+		}
+
+		if ( $dry_run ) {
+			WP_CLI::success( 'Dry run complete. Nothing was written. Yoast data was not changed.' );
+			return;
+		}
+
+		$total    = max( 1, (int) $preview['total_steps'] );
+		$progress = WP_CLI\Utils\make_progress_bar( 'Importing Yoast SEO data', $total );
+		$phase    = 'site';
+		$offset   = 0;
+		$imported = 0;
+		do {
+			$batch     = WD_SEO_Import_Yoast::run_batch( $phase, $offset, $import_args );
+			$imported += (int) $batch['imported'];
+			$progress->tick( (int) $batch['done_steps'] );
+			$phase  = $batch['phase'];
+			$offset = (int) $batch['offset'];
+		} while ( empty( $batch['finished'] ) );
+		$progress->finish();
+
+		WP_CLI::success( sprintf( 'Imported %d fields from Yoast SEO. Yoast data was not changed.', $imported ) );
+	}
 }
 
 WP_CLI::add_command( 'wd-seo', 'WD_SEO_CLI' );

@@ -4,6 +4,25 @@ Lean, standard WordPress SEO plugin by [wilderness.dev](https://wilderness.dev) 
 
 No upsells, no dashboard widgets, no admin notices, and no external API calls unless explicitly enabled.
 
+## Install in one minute
+
+With WP-CLI, from the WordPress root:
+
+```bash
+wp plugin install https://github.com/wildernessdotdev/wd-seo/releases/latest/download/wd-seo.zip --activate
+wp wd-seo import yoast --dry-run
+wp wd-seo import yoast
+wp plugin deactivate wordpress-seo
+```
+
+The dry run shows what will be imported and lists anything that cannot be converted. Skip the two import lines if the site does not use Yoast SEO.
+
+Without WP-CLI, download `wd-seo.zip` from the [latest release](https://github.com/wildernessdotdev/wd-seo/releases/latest), go to **Plugins → Add New → Upload Plugin**, upload it, and activate **WD SEO**. Then use **Settings → SEO → Audit → Import from Yoast SEO** to preview and run the import, and deactivate Yoast SEO.
+
+Yoast's data is only read, never changed or deleted, so switching back is easy: reactivate Yoast SEO and deactivate WD SEO.
+
+AI agents can follow the step-by-step recipe in [AGENTS.md](AGENTS.md).
+
 ## Features
 
 - **Titles & Meta Descriptions**: Per-site, per-post-type, per-taxonomy, and per-item overrides with inline token chips and live previews.
@@ -14,6 +33,7 @@ No upsells, no dashboard widgets, no admin notices, and no external API calls un
 - **AI-Agent Layer**: Serves `/llms.txt`, `/llms-full.txt`, and Markdown copies (`.md` URLs, `?format=markdown`, `Accept: text/markdown`) advertised via HTML `<link>` and HTTP `Link` headers.
 - **Scalable SEO Audit Index**: Custom `{prefix}wd_seo_index` table with batched rebuilds and incremental updates for fast missing/duplicate title and description checks on 20,000+ post sites.
 - **Optional PageSpeed Insights (Opt-In)**: Off by default. When enabled under **Settings → SEO → Audit**, checks homepage Performance, Accessibility, Best Practices, and SEO scores on mobile and desktop via Google PageSpeed Insights API v5 (with optional API key, direct manual runs, weekly/monthly WP-Cron schedule, and clear error diagnostics).
+- **Yoast SEO Importer**: Copies Yoast titles, descriptions, canonicals, robots, social overrides, term SEO, and site settings into WD SEO from **Settings → SEO → Audit** or `wp wd-seo import yoast [--dry-run] [--overwrite] [--post-type=<type>]`, without modifying Yoast data. Old Yoast sitemap URLs redirect to the matching core sitemaps once Yoast is inactive.
 - **Developer & Agent Controls**: Full WP-CLI (`wp wd-seo`), REST `register_meta` (`show_in_rest`), and WordPress Abilities API registrations for MCP Adapter.
 
 ## Screenshots
@@ -34,7 +54,7 @@ No upsells, no dashboard widgets, no admin notices, and no external API calls un
 Or install via WP-CLI:
 
 ```bash
-wp plugin install https://github.com/wildernessdotdev/wd-seo/releases/latest/download/wd-seo-0.5.4.zip --activate
+wp plugin install https://github.com/wildernessdotdev/wd-seo/releases/latest/download/wd-seo.zip --activate
 ```
 
 ## Requirements

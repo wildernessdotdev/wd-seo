@@ -171,6 +171,7 @@ class WD_SEO_Sitemap {
 
 	/**
 	 * Redirect /sitemap_index.xml to /wp-sitemap.xml when enabled.
+	 * Also redirect Yoast sub-sitemaps such as /post-sitemap.xml when Yoast is inactive.
 	 */
 	public static function maybe_redirect_sitemap_index() {
 		if ( ! WD_SEO_Options::get( 'sitemap_enabled', true ) || ! WD_SEO_Options::get( 'sitemap_index_alias', true ) ) {
@@ -182,6 +183,24 @@ class WD_SEO_Sitemap {
 			wp_safe_redirect( home_url( '/wp-sitemap.xml' ), 301 );
 			exit;
 		}
+
+		// Legacy Yoast sub-sitemaps, only once Yoast is no longer active.
+		if ( defined( 'WPSEO_VERSION' ) || ! preg_match( '#^/([a-z0-9_-]+)-sitemap(\d*)\.xml$#i', $path, $m ) ) {
+			return;
+		}
+		$name = strtolower( $m[1] );
+		$page = '' !== $m[2] ? max( 1, (int) $m[2] ) : 1;
+		if ( 'author' === $name ) {
+			$target = '/wp-sitemap-users-' . $page . '.xml';
+		} elseif ( post_type_exists( $name ) ) {
+			$target = '/wp-sitemap-posts-' . $name . '-' . $page . '.xml';
+		} elseif ( taxonomy_exists( $name ) ) {
+			$target = '/wp-sitemap-taxonomies-' . $name . '-' . $page . '.xml';
+		} else {
+			return;
+		}
+		wp_safe_redirect( home_url( $target ), 301 );
+		exit;
 	}
 
 	/**

@@ -102,6 +102,34 @@ class WD_SEO_Admin {
 			return;
 		}
 
+		if ( current_user_can( 'manage_options' ) && WD_SEO_Import_Yoast::has_yoast_data() ) {
+			$import_js = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/import-yoast.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			wp_enqueue_script( 'wd-seo-import-yoast', WD_SEO_URL . 'assets/import-yoast.js', array(), $import_js, true );
+			wp_localize_script(
+				'wd-seo-import-yoast',
+				'wdSeoImportYoast',
+				array(
+					'root'  => esc_url_raw( rest_url( 'wd-seo/v1/import/yoast' ) ),
+					'nonce' => wp_create_nonce( 'wp_rest' ),
+					'i18n'  => array(
+						'item'           => __( 'Item', 'wd-seo' ),
+						'found'          => __( 'Found', 'wd-seo' ),
+						'toImport'       => __( 'Fields to import', 'wd-seo' ),
+						'skipped'        => __( 'Skipped (already set)', 'wd-seo' ),
+						'posts'          => __( 'Posts', 'wd-seo' ),
+						'terms'          => __( 'Terms', 'wd-seo' ),
+						'site'           => __( 'Site settings', 'wd-seo' ),
+						'unconvertible'  => __( 'Not imported because a Yoast variable cannot be converted', 'wd-seo' ),
+						'unmapped'       => __( 'Not mapped', 'wd-seo' ),
+						'nothingFlagged' => __( 'Nothing was flagged.', 'wd-seo' ),
+						/* translators: 1: imported field count, 2: skipped field count */
+						'done'           => __( 'Import complete. %1$s fields imported, %2$s skipped. Yoast data was not changed.', 'wd-seo' ),
+						'failed'         => __( 'The Yoast import request failed.', 'wd-seo' ),
+					),
+				)
+			);
+		}
+
 		$audit_js = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/audit.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		wp_enqueue_script( 'wd-seo-audit', WD_SEO_URL . 'assets/audit.js', array(), $audit_js, true );
 		wp_localize_script(
@@ -376,6 +404,7 @@ class WD_SEO_Admin {
 					<?php submit_button(); ?>
 				</form>
 				<?php self::render_pagespeed_results(); ?>
+				<?php self::render_import_yoast(); ?>
 			<?php else : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'options-general.php?page=wd-seo&tab=' . $tab ) ); ?>">
 					<?php wp_nonce_field( 'wd_seo_save_settings', 'wd_seo_nonce' ); ?>
@@ -901,6 +930,37 @@ class WD_SEO_Admin {
 				<td><input type="text" class="regular-text code" name="wd_seo[llms_sitemap_path]" id="wd_seo_llms_sitemap_path" value="<?php echo esc_attr( (string) $opts['llms_sitemap_path'] ); ?>" /></td>
 			</tr>
 		</table>
+		<?php
+	}
+
+	/**
+	 * Import from Yoast section on the Audit tab, shown only when Yoast data exists.
+	 */
+	private static function render_import_yoast() {
+		if ( ! WD_SEO_Import_Yoast::has_yoast_data() ) {
+			return;
+		}
+		?>
+		<hr />
+		<div class="wd-seo-import-yoast">
+			<h2><?php esc_html_e( 'Import from Yoast SEO', 'wd-seo' ); ?></h2>
+			<p><?php esc_html_e( 'Copy titles, descriptions, canonicals, robots, social overrides, and site settings from Yoast SEO into WD SEO. Yoast data is only read, never changed or deleted, so you can switch back to Yoast at any time.', 'wd-seo' ); ?></p>
+			<p>
+				<button type="button" class="button wd-seo-import-preview"><?php esc_html_e( 'Preview import', 'wd-seo' ); ?></button>
+				<button type="button" class="button button-primary wd-seo-import-run"><?php esc_html_e( 'Import', 'wd-seo' ); ?></button>
+			</p>
+			<p>
+				<label><input type="checkbox" class="wd-seo-import-overwrite" value="1" /> <?php esc_html_e( 'Overwrite WD SEO values that are already set', 'wd-seo' ); ?></label>
+			</p>
+			<div class="wd-seo-import-results" hidden></div>
+			<div class="wd-seo-import-progress" hidden>
+				<div class="wd-seo-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+					<div class="wd-seo-progress-fill" style="width:0%"></div>
+				</div>
+				<p class="wd-seo-progress-text" aria-live="polite"></p>
+			</div>
+			<p class="description"><?php esc_html_e( 'CLI equivalent: wp wd-seo import yoast --dry-run, then wp wd-seo import yoast', 'wd-seo' ); ?></p>
+		</div>
 		<?php
 	}
 

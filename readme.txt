@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.5.4
+Stable tag: 0.6.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,13 @@ If you explicitly enable **Enable PageSpeed Insights scores** under **Settings >
 * `wd_seo_admin_bar_enabled` — Filter front-end admin bar SEO menu visibility.
 
 == Changelog ==
+
+= 0.6.0 =
+* Added a Yoast SEO importer: an Import from Yoast SEO section on Settings → SEO → Audit (shown when Yoast data exists) with preview, batched import with a progress bar, and an overwrite option.
+* Added `wp wd-seo import yoast [--dry-run] [--overwrite] [--post-type=<type>]`.
+* Yoast data is only read, never modified or deleted. Existing WD SEO values are kept unless overwrite is chosen. Yoast variables without a WD SEO equivalent are reported and not imported.
+* Old Yoast sitemap URLs such as /post-sitemap.xml and /category-sitemap.xml now redirect to the matching core wp-sitemap URLs when Yoast is inactive.
+* Added an Install in one minute section to README.md and a switch-from-Yoast recipe for agents in AGENTS.md.
 
 = 0.5.4 =
 * Removed the redundant inline preview under SEO Title in the post meta box; the live search preview at the top and the character counts remain.

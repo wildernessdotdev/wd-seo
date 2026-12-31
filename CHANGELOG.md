@@ -2,6 +2,18 @@
 
 All notable changes to WD SEO are documented in this file.
 
+## [0.6.0] - 2026-12-31
+### Added
+- Yoast SEO importer. An Import from Yoast SEO section on Settings → SEO → Audit appears when Yoast data exists, with Preview import, a batched import with a progress bar, and an overwrite checkbox.
+- `wp wd-seo import yoast [--dry-run] [--overwrite] [--post-type=<type>]` with a summary table and progress bar.
+- Imports post and term titles, descriptions, canonicals, noindex/nofollow, and social overrides, plus site settings: separator, post type and taxonomy title templates, a static front page title, Twitter site and card, social profiles, and organization/person schema type.
+- Converts Yoast variables (`sitename`, `sitedesc`, `sep`, `title`, `term_title`) to WD SEO tokens and reports values it cannot convert instead of importing them.
+- Redirects old Yoast sitemap URLs such as /post-sitemap.xml and /category-sitemap.xml to the matching core wp-sitemap URLs when Yoast is inactive.
+- README Install in one minute section, and AGENTS.md rewritten with a step-by-step switch-from-Yoast recipe and rollback steps.
+
+### Notes
+- Yoast data is only read, never modified or deleted. Existing WD SEO values are kept unless overwrite is chosen. Primary categories, focus keyphrases, and scores are not imported.
+
 ## [0.5.4] - 2026-12-31
 ### Added
 - Help notes with links to official documentation in the post SEO meta box and term SEO fields.
