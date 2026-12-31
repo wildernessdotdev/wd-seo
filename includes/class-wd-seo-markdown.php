@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class WD_SEO_Markdown {
 
+	// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native PHP DOMNode properties.
 	/**
 	 * Register routing and discovery hooks.
 	 */
@@ -70,7 +71,7 @@ class WD_SEO_Markdown {
 		}
 		if ( is_singular( self::get_allowed_post_types() ) ) {
 			$post = get_queried_object();
-			if ( $post instanceof WP_Post && ! post_password_required( $post ) ) {
+			if ( $post instanceof WP_Post && 'publish' === $post->post_status && '' === (string) $post->post_password && ! post_password_required( $post ) ) {
 				return self::get_md_url( $post );
 			}
 		}
@@ -100,7 +101,7 @@ class WD_SEO_Markdown {
 		);
 		foreach ( $types as $type ) {
 			$p = get_page_by_path( $slug, OBJECT, $type );
-			if ( $p instanceof WP_Post && 'publish' === $p->post_status && ! post_password_required( $p ) ) {
+			if ( $p instanceof WP_Post && 'publish' === $p->post_status && '' === (string) $p->post_password && ! post_password_required( $p ) ) {
 				return $p;
 			}
 		}
@@ -119,6 +120,7 @@ class WD_SEO_Markdown {
 		nocache_headers();
 		header( 'Content-Type: ' . $type . '; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex, follow', true );
+		header( 'X-Content-Type-Options: nosniff', true );
 		if ( '' !== $canonical ) {
 			header( 'Link: <' . esc_url_raw( $canonical ) . '>; rel="canonical"' );
 		}
@@ -168,19 +170,20 @@ class WD_SEO_Markdown {
 
 		if ( is_front_page() ) {
 			$front = get_post( (int) get_option( 'page_on_front' ) );
-			if ( $front instanceof WP_Post ) {
+			if ( $front instanceof WP_Post && 'publish' === $front->post_status && '' === (string) $front->post_password && ! post_password_required( $front ) ) {
 				self::send_response( self::render_document( $front ), 'text/markdown', home_url( '/' ) );
 			}
 		}
 		if ( is_home() && (int) get_option( 'page_for_posts' ) ) {
 			$posts_page = get_post( (int) get_option( 'page_for_posts' ) );
-			if ( $posts_page instanceof WP_Post ) {
+			if ( $posts_page instanceof WP_Post && 'publish' === $posts_page->post_status && '' === (string) $posts_page->post_password && ! post_password_required( $posts_page ) ) {
 				self::send_response( self::render_document( $posts_page ), 'text/markdown', (string) get_permalink( $posts_page ) );
 			}
 		}
 		if ( is_singular( self::get_allowed_post_types() ) ) {
-			$post = get_queried_object();
-			if ( $post instanceof WP_Post && ! post_password_required( $post ) ) {
+			$post      = get_queried_object();
+			$is_public = $post instanceof WP_Post && 'publish' === $post->post_status && '' === (string) $post->post_password && ! post_password_required( $post );
+			if ( $post instanceof WP_Post && ( $is_public || current_user_can( 'edit_post', $post->ID ) ) ) {
 				self::send_response( self::render_document( $post ), 'text/markdown', (string) get_permalink( $post ) );
 			}
 		}
@@ -207,13 +210,11 @@ class WD_SEO_Markdown {
 	 */
 	public static function render_head_links() {
 		if ( WD_SEO_Options::get( 'llms_enabled', true ) ) {
-			echo '<link rel="describedby" href="' . esc_url( home_url( '/llms.txt' ) ) . '" />' . "
-";
+			echo '<link rel="describedby" href="' . esc_url( home_url( '/llms.txt' ) ) . '" />' . "\n";
 		}
 		$md_url = self::current_md_url();
 		if ( '' !== $md_url ) {
-			echo '<link rel="alternate" type="text/markdown" title="Markdown" href="' . esc_url( $md_url ) . '" />' . "
-";
+			echo '<link rel="alternate" type="text/markdown" title="Markdown" href="' . esc_url( $md_url ) . '" />' . "\n";
 		}
 	}
 
@@ -225,42 +226,29 @@ class WD_SEO_Markdown {
 	 */
 	public static function render_document( WP_Post $post ) {
 		if ( (int) get_option( 'page_on_front' ) === $post->ID ) {
-			$out  = '# ' . html_entity_decode( wp_strip_all_tags( get_bloginfo( 'name' ) ), ENT_QUOTES, 'UTF-8' ) . "
-
-";
-			$out .= '- URL: ' . home_url( '/' ) . "
-";
-			$out .= '- Site guide for AI agents: ' . home_url( '/llms.txt' ) . "
-
-";
+			$out  = '# ' . html_entity_decode( wp_strip_all_tags( get_bloginfo( 'name' ) ), ENT_QUOTES, 'UTF-8' ) . "\n\n";
+			$out .= '- URL: ' . home_url( '/' ) . "\n";
+			$out .= '- Site guide for AI agents: ' . home_url( '/llms.txt' ) . "\n\n";
 			$out .= self::render_front_page_body();
 			return $out;
 		}
 
-		$out  = '# ' . WD_SEO_Meta::clean_post_title( $post ) . "
-
-";
-		$out .= '- URL: ' . get_permalink( $post ) . "
-";
-		$out .= '- Type: ' . $post->post_type . "
-";
+		$out  = '# ' . WD_SEO_Meta::clean_post_title( $post ) . "\n\n";
+		$out .= '- URL: ' . get_permalink( $post ) . "\n";
+		$out .= '- Type: ' . $post->post_type . "\n";
 		if ( 'post' === $post->post_type ) {
 			$cats = get_the_category( $post->ID );
 			if ( $cats ) {
-				$out .= '- Category: ' . implode( ', ', wp_list_pluck( $cats, 'name' ) ) . "
-";
+				$out .= '- Category: ' . implode( ', ', wp_list_pluck( $cats, 'name' ) ) . "\n";
 			}
 			$summary = WD_SEO_Meta::extract_post_summary( $post );
 			if ( '' !== $summary ) {
-				$out .= '- Summary: ' . $summary . "
-";
+				$out .= '- Summary: ' . $summary . "\n";
 			}
 		}
-		$out .= '- Last updated: ' . get_post_modified_time( 'Y-m-d', true, $post ) . " (UTC)
-";
-		$out .= '- Site guide for AI agents: ' . home_url( '/llms.txt' ) . "
-
-";
+		$out .= '- Last updated: ' . get_post_modified_time( 'Y-m-d', true, $post ) . ' (UTC)
+';
+		$out .= '- Site guide for AI agents: ' . home_url( '/llms.txt' ) . "\n\n";
 		$out .= self::render_post_body( $post );
 		return $out;
 	}
@@ -273,12 +261,18 @@ class WD_SEO_Markdown {
 	 */
 	public static function render_post_body( WP_Post $post ) {
 		if ( (int) get_option( 'page_for_posts' ) === $post->ID ) {
-			$out   = '';
+			$out = '';
+			/**
+			 * Filter the maximum number of posts rendered on the Markdown posts-page archive.
+			 *
+			 * @param int $limit Maximum post count.
+			 */
 			$limit = max( 1, (int) apply_filters( 'wd_seo_markdown_posts_limit', (int) WD_SEO_Options::get( 'llms_max_items', 500 ) ) );
 			$posts = get_posts(
 				array(
 					'post_type'              => 'post',
 					'post_status'            => 'publish',
+					'has_password'           => false,
 					'posts_per_page'         => $limit,
 					'orderby'                => 'date',
 					'order'                  => 'DESC',
@@ -288,8 +282,7 @@ class WD_SEO_Markdown {
 			);
 			foreach ( $posts as $p ) {
 				$cats = get_the_category( $p->ID );
-				$out .= '- [' . WD_SEO_Meta::clean_post_title( $p ) . '](' . self::get_md_url( $p ) . ')' . ( $cats ? ' (' . implode( ', ', wp_list_pluck( $cats, 'name' ) ) . ')' : '' ) . ': ' . WD_SEO_Meta::extract_post_summary( $p ) . "
-";
+				$out .= '- [' . WD_SEO_Meta::clean_post_title( $p ) . '](' . self::get_md_url( $p ) . ')' . ( $cats ? ' (' . implode( ', ', wp_list_pluck( $cats, 'name' ) ) . ')' : '' ) . ': ' . WD_SEO_Meta::extract_post_summary( $p ) . "\n";
 			}
 			return $out;
 		}
@@ -332,14 +325,12 @@ class WD_SEO_Markdown {
 		libxml_use_internal_errors( $prev );
 		$root = $doc->getElementById( 'wd-seo-md-root' );
 		if ( ! $root ) {
-			return trim( wp_strip_all_tags( (string) $html ) ) . "
-";
+			return trim( wp_strip_all_tags( (string) $html ) ) . "\n";
 		}
 		$md = self::block_md( $root );
 		$md = str_replace( '~~~FENCE~~~', '```', $md );
 		$md = preg_replace( "/\n{3,}/", "\n\n", $md );
-		return trim( (string) $md ) . "
-";
+		return trim( (string) $md ) . "\n";
 	}
 
 	/**
@@ -361,8 +352,8 @@ class WD_SEO_Markdown {
 			$tag = strtolower( $child->tagName );
 			switch ( $tag ) {
 				case 'br':
-					$out .= "  
-";
+					$out .= '  
+';
 					break;
 				case 'strong':
 				case 'b':
@@ -408,15 +399,15 @@ class WD_SEO_Markdown {
 	/**
 	 * Convert a list DOMElement to Markdown.
 	 *
-	 * @param DOMElement $list  UL or OL element.
+	 * @param DOMElement $list_node UL or OL element.
 	 * @param int        $depth Nesting depth.
 	 * @return string
 	 */
-	private static function list_md( DOMElement $list, $depth = 0 ) {
-		$ordered = 'ol' === strtolower( $list->tagName );
+	private static function list_md( DOMElement $list_node, $depth = 0 ) {
+		$ordered = 'ol' === strtolower( $list_node->tagName );
 		$lines   = array();
 		$i       = 1;
-		foreach ( $list->childNodes as $li ) {
+		foreach ( $list_node->childNodes as $li ) {
 			if ( ! ( $li instanceof DOMElement ) || 'li' !== strtolower( $li->tagName ) ) {
 				continue;
 			}
@@ -426,7 +417,7 @@ class WD_SEO_Markdown {
 				if ( $c instanceof DOMElement && in_array( strtolower( $c->tagName ), array( 'ul', 'ol' ), true ) ) {
 					$nested[] = self::list_md( $c, $depth + 1 );
 				} else {
-					$holder = $list->ownerDocument->createElement( 'span' );
+					$holder = $list_node->ownerDocument->createElement( 'span' );
 					$holder->appendChild( $c->cloneNode( true ) );
 					$text .= self::inline_md( $holder );
 				}
@@ -434,14 +425,17 @@ class WD_SEO_Markdown {
 			$prefix  = str_repeat( '  ', $depth ) . ( $ordered ? $i . '. ' : '- ' );
 			$lines[] = $prefix . trim( $text );
 			foreach ( $nested as $n ) {
-				$lines[] = rtrim( $n, "
-" );
+				$lines[] = rtrim(
+					$n,
+					"\n"
+				);
 			}
 			++$i;
 		}
-		return implode( "
-", $lines ) . "
-";
+		return implode(
+			"\n",
+			$lines
+		) . "\n";
 	}
 
 	/**
@@ -466,13 +460,14 @@ class WD_SEO_Markdown {
 		if ( empty( $rows ) ) {
 			return '';
 		}
-		$out = '| ' . implode( ' | ', $rows[0] ) . " |
-";
-		$out .= '| ' . implode( ' | ', array_fill( 0, count( $rows[0] ), '---' ) ) . " |
-";
-		for ( $i = 1; $i < count( $rows ); $i++ ) {
-			$out .= '| ' . implode( ' | ', $rows[ $i ] ) . " |
-";
+		$out       = '| ' . implode( ' | ', $rows[0] ) . ' |
+';
+		$out      .= '| ' . implode( ' | ', array_fill( 0, count( $rows[0] ), '---' ) ) . ' |
+';
+		$row_count = count( $rows );
+		for ( $i = 1; $i < $row_count; $i++ ) {
+			$out .= '| ' . implode( ' | ', $rows[ $i ] ) . ' |
+';
 		}
 		return $out;
 	}
@@ -489,9 +484,7 @@ class WD_SEO_Markdown {
 			if ( $child instanceof DOMText ) {
 				$t = trim( preg_replace( '/\s+/u', ' ', $child->nodeValue ) );
 				if ( '' !== $t ) {
-					$out .= $t . "
-
-";
+					$out .= $t . "\n\n";
 				}
 				continue;
 			}
@@ -502,40 +495,34 @@ class WD_SEO_Markdown {
 			if ( preg_match( '/^h([1-6])$/', $tag, $m ) ) {
 				$text = trim( self::inline_md( $child ) );
 				if ( '' !== $text ) {
-					$out .= str_repeat( '#', (int) $m[1] ) . ' ' . $text . "
-
-";
+					$out .= str_repeat( '#', (int) $m[1] ) . ' ' . $text . "\n\n";
 				}
 			} elseif ( 'p' === $tag ) {
 				$text = trim( self::inline_md( $child ) );
 				if ( '' !== $text ) {
-					$out .= $text . "
-
-";
+					$out .= $text . "\n\n";
 				}
 			} elseif ( 'ul' === $tag || 'ol' === $tag ) {
-				$out .= self::list_md( $child ) . "
-";
+				$out .= self::list_md( $child ) . "\n";
 			} elseif ( 'pre' === $tag ) {
-				$code = rtrim( $child->textContent, "
-" );
-				$out .= "~~~FENCE~~~
-" . $code . "
+				$code = rtrim(
+					$child->textContent,
+					"\n"
+				);
+				$out .= '~~~FENCE~~~
+' . $code . '
 ~~~FENCE~~~
 
-";
+';
 			} elseif ( 'blockquote' === $tag ) {
 				$inner = trim( self::block_md( $child ) );
-				$out  .= preg_replace( '/^/m', '> ', $inner ) . "
-
-";
+				$out  .= preg_replace( '/^/m', '> ', $inner ) . "\n\n";
 			} elseif ( 'hr' === $tag ) {
-				$out .= "---
+				$out .= '---
 
-";
+';
 			} elseif ( 'table' === $tag ) {
-				$out .= self::table_md( $child ) . "
-";
+				$out .= self::table_md( $child ) . "\n";
 			} elseif ( 'figure' === $tag ) {
 				$cap = '';
 				foreach ( $child->getElementsByTagName( 'figcaption' ) as $fc ) {
@@ -543,12 +530,12 @@ class WD_SEO_Markdown {
 				}
 				$imgs = $child->getElementsByTagName( 'img' );
 				foreach ( $imgs as $img ) {
-					$out .= '![' . $img->getAttribute( 'alt' ) . '](' . $img->getAttribute( 'src' ) . ")
-";
+					$out .= '![' . $img->getAttribute( 'alt' ) . '](' . $img->getAttribute( 'src' ) . ')
+';
 				}
 				if ( '' !== $cap ) {
-					$out .= '*' . $cap . "*
-";
+					$out .= '*' . $cap . '*
+';
 				}
 				if ( ! $imgs->length ) {
 					foreach ( $child->childNodes as $c ) {
@@ -559,8 +546,7 @@ class WD_SEO_Markdown {
 						}
 					}
 				}
-				$out .= "
-";
+				$out .= "\n";
 			} elseif ( in_array( $tag, array( 'script', 'style', 'noscript', 'form', 'button', 'svg', 'nav' ), true ) ) {
 				continue;
 			} else {
@@ -569,4 +555,5 @@ class WD_SEO_Markdown {
 		}
 		return $out;
 	}
+	// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 }

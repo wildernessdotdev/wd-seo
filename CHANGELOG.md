@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to WD SEO are documented in this file.
+
+## [0.5.0] - 2026-12-31
+### Fixed
+- **PageSpeed Insights manual runs**: Switched manual "Run again" checks from WP-Cron queueing (which stalled on hosts with `DISABLE_WP_CRON`) to sequential synchronous REST calls (mobile then desktop), with stale-pending TTL expiry (15 minutes).
+- **PageSpeed diagnostics**: Added `WP_DEBUG`-gated `error_log()` logging (without ever logging API keys) and clear inline admin status messages distinguishing timeouts, connection/no-response errors, quota limits (HTTP 429), API key/permission errors (HTTP 403), invalid JSON, and JS/REST handoff errors (nonce/auth, 404, non-JSON, network).
+- **Audit rebuild ability**: Fixed `wd-seo/audit-rebuild` passing a boolean as `$batch_size` to `WD_SEO_Index::start_rebuild()`.
+
+### Security
+- Added `JSON_HEX_TAG | JSON_HEX_AMP` to JSON-LD `wp_json_encode()` output to prevent `</script>` breakout XSS.
+- Excluded password-protected and non-published posts from `/llms.txt`, `/llms-full.txt`, and Markdown endpoints (`has_password => false` + explicit `post_password` / `post_status` checks), preventing leakage and public transient cache poisoning.
+- Added `X-Content-Type-Options: nosniff` header on Markdown and plain-text responses.
+- Enforced per-post authorization in `wd-seo/preview-markdown` ability so lower-privileged roles cannot read private, draft, or password-protected posts.
+- Enforced explicit PageSpeed opt-in (`pagespeed_enabled`) and same-host HTTP(S) URL validation across `WD_SEO_PageSpeed::run()`, REST, and Abilities, using `wp_safe_remote_get()`.
+- Updated term meta `auth_callback`, admin save handler, and term abilities to check `edit_term` capability.
+- Filtered `wd-seo/update-sitemap-config` ability inputs to sitemap option keys only.
+
+### Changed
+- Updated `uninstall.php` to delete all `_wd_seo_*` post meta and term meta entries alongside options, transients, and the custom index table.
+- Brought all PHP files to 0 errors and 0 warnings under WordPress Coding Standards (`phpcs --standard=WordPress`), added missing hook docblocks, and passed WordPress Plugin Check.
+- Added `LICENSE` (GPL-2.0-or-later), `README.md`, `CHANGELOG.md`, and `== External services ==` disclosure in `readme.txt`.
+
+## [0.4.3] - 2026-12-28
+- Stack long-label checkbox groups one per line and restore Titles & Meta "Default noindex" checkbox beside template fields.
+
+## [0.4.2] - 2026-12-28
+- Consistent left-aligned wrapping checkbox layout across all settings tabs.
+
+## [0.4.1] - 2026-12-28
+- Selectable public post types for `/llms.txt` and `/llms-full.txt` in admin, WP-CLI, and Abilities API.
+
+## [0.4.0] - 2026-12-28
+- Scale architecture for 20,000+ post sites: custom `{prefix}wd_seo_index` table, batched rebuilds, incremental updates, indexed `NOT EXISTS` sitemap exclusions, and capped/auto-cached `/llms.txt` and `/llms-full.txt`.
+
+## [0.3.2] - 2026-12-28
+- Masked PageSpeed API key placeholder and aligned remove-key checkbox.
+
+## [0.3.1] - 2026-12-28
+- Homepage-only PageSpeed tracking, post meta box report link, and front-end admin bar SEO menu.
+
+## [0.3.0] - 2026-12-28
+- Optional PageSpeed Insights scores on the Audit tab, with WP-Cron scheduling, WP-CLI, and Abilities API.
+
+## [0.2.1] - 2026-12-28
+- Inline token chips for title template fields and unbranded SEO admin labels.
+
+## [0.1.0] - 2026-12-28
+- Initial working release.

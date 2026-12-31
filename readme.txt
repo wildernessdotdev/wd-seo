@@ -1,28 +1,48 @@
 === WD SEO ===
 Contributors: wildernessdev
-Tags: seo, llms.txt, markdown, schema, sitemap, wp-cli, mcp
+Tags: seo, llms.txt, markdown, schema, sitemap
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.4.3
+Stable tag: 0.5.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Lean, standard WordPress SEO by WD — modern search engine essentials plus /llms.txt, Markdown endpoints, WP-CLI, REST meta, and Abilities API.
+Lean WordPress SEO with clean titles, meta tags, JSON-LD schema, core sitemaps, /llms.txt, Markdown copies, WP-CLI, and Abilities API.
 
 == Description ==
 
-WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev (WD). It keeps only what Google, Bing, DuckDuckGo, and Brave actually use today, and adds first-class AI-agent support without upsells, notices, dashboard widgets, readability scores, or admin bar clutter.
+WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev. It focuses on what search engines and AI agents actually use, without upsells, dashboard widgets, admin notices, or bloat.
 
-= What is included =
-* **Titles & Meta Descriptions**: Per-site, per-post-type, per-taxonomy, and per-item overrides with clean fallbacks.
-* **Canonicals & Robots**: Clean canonical URLs and robots directives (noindex/nofollow + max-snippet/max-image-preview/max-video-preview).
-* **Open Graph & X/Twitter Cards**: Clean social tags with featured image and site icon fallbacks.
-* **Lean JSON-LD Schema Graph**: WebSite, Organization/Person, WebPage, BreadcrumbList, and Article (with text/markdown encoding MediaObject).
-* **XML Sitemap Controls**: Built on WordPress core wp-sitemap.xml with per-post-type, per-taxonomy, per-post, and per-term exclusions, automatic noindex exclusion, and optional /sitemap_index.xml redirect.
-* **AI-Agent Layer**: Generates /llms.txt and /llms-full.txt, serves Markdown copies (.md URLs, ?format=markdown, Accept: text/markdown), and advertises them via HTML <link> and HTTP Link headers.
-* **Plugin Extensibility**: Other WD plugins (such as WD Forms) can append links to /llms.txt via the `wd_seo_llms_links`, `wd_seo_llms_intro_links`, and `wd_seo_llms_sections` filters.
-* **Agent Controls**: Full WP-CLI (`wp wd-seo`), REST API (`register_meta` with `show_in_rest`), and WordPress Abilities API registrations for MCP Adapter.
+= Included features =
+* **Titles & Meta Descriptions**: Per-site, per-post-type, per-taxonomy, and per-item overrides with token chips and clean fallbacks.
+* **Canonicals & Robots**: Clean canonical URLs and robots directives (noindex/nofollow, max-snippet, max-image-preview, max-video-preview).
+* **Open Graph & X/Twitter Cards**: Clean social metadata with featured image and site icon fallbacks.
+* **Lean JSON-LD Schema Graph**: WebSite, Organization/Person, WebPage, BreadcrumbList, and Article (including text/markdown MediaObject encoding).
+* **XML Sitemap Controls**: Built on WordPress core `wp-sitemap.xml` with per-post-type, per-taxonomy, per-post, and per-term exclusions, automatic noindex exclusion, and optional `/sitemap_index.xml` redirect.
+* **AI-Agent Layer**: Generates `/llms.txt` and `/llms-full.txt`, serves Markdown copies (`.md` URLs, `?format=markdown`, `Accept: text/markdown`), and advertises them via HTML `<link>` and HTTP `Link` headers.
+* **SEO Audit Index**: Custom database table (`{prefix}wd_seo_index`) with batched rebuilds and incremental updates for fast missing/duplicate title and description checks even on 20,000+ post sites.
+* **Optional PageSpeed Insights**: Off by default. When explicitly enabled, checks homepage performance, accessibility, best practices, and SEO scores on mobile and desktop.
+* **Agent & Developer Controls**: Full WP-CLI (`wp wd-seo`), REST `register_meta` (`show_in_rest`), and WordPress Abilities API registrations for MCP Adapter.
+
+== Installation ==
+
+1. Upload the `wd-seo` folder to `/wp-content/plugins/`, or install the release zip from **Plugins > Add New > Upload Plugin**.
+2. Activate **WD SEO** through the **Plugins** screen in WordPress.
+3. Configure site-wide defaults under **Settings > SEO**.
+4. Edit per-post or per-term overrides in the **SEO** meta box or taxonomy edit screen.
+
+== External services ==
+
+This plugin makes **no external API calls by default**.
+
+= Google PageSpeed Insights API (optional, opt-in) =
+
+If you explicitly enable **Enable PageSpeed Insights scores** under **Settings > SEO > Audit**, the plugin sends your site's public homepage URL (and your optional Google API key, if configured) to Google's PageSpeed Insights API (`https://www.googleapis.com/pagespeedonline/v5/runPagespeed`) when you click **Run again** or on the schedule you choose (weekly or monthly). No user personal data is sent.
+
+* Google Terms of Service: https://policies.google.com/terms
+* Google Privacy Policy: https://policies.google.com/privacy
+* PageSpeed Insights API Documentation: https://developers.google.com/speed/docs/insights/v5/about
 
 == Filters ==
 
@@ -30,11 +50,22 @@ WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev (WD). It
 * `wd_seo_llms_intro_links` — Append bullet lines under "How to read this site as an agent" in `/llms.txt`.
 * `wd_seo_llms_sections` — Append custom sections (`heading`, `lines`) before `## Optional`.
 * `wd_seo_llms_full_intro` — Prepend extra intro lines in `/llms-full.txt`.
+* `wd_seo_llms_post_types` — Filter public post types included in `/llms.txt` and `/llms-full.txt`.
+* `wd_seo_llms_max_items` / `wd_seo_llms_full_max_items` — Filter item caps.
 * `wd_seo_llms_txt` / `wd_seo_llms_full_txt` — Filter final generated text.
 * `wd_seo_schema_graph` — Filter the JSON-LD `@graph` array.
 * `wd_seo_markdown_post_types` — Filter post types exposing Markdown endpoints.
+* `wd_seo_markdown_posts_limit` — Filter posts-page Markdown archive limit.
+* `wd_seo_admin_bar_enabled` — Filter front-end admin bar SEO menu visibility.
 
 == Changelog ==
+
+= 0.5.0 =
+* Fixed manual PageSpeed checks hanging on sites with `DISABLE_WP_CRON`: manual runs now execute mobile and desktop sequentially via direct REST calls instead of waiting on background WP-Cron, with stale-pending expiry and structured `WP_DEBUG` logging.
+* Added clear admin-facing error classification for PageSpeed timeouts, connection failures, quota limits (HTTP 429), API key/permission errors (HTTP 403), invalid JSON, and REST/nonce handoff failures.
+* Security hardening: added `JSON_HEX_TAG | JSON_HEX_AMP` to JSON-LD output; excluded password-protected and non-published posts from `/llms.txt`, `/llms-full.txt`, and Markdown endpoints (preventing cache poisoning); added `X-Content-Type-Options: nosniff` on Markdown/plain responses; fixed object-level authorization in `wd-seo/preview-markdown` ability; enforced explicit PageSpeed opt-in and same-host URL validation; tightened term capability checks to `edit_term`; and fixed `wd-seo/audit-rebuild` batch-size argument order.
+* Updated `uninstall.php` to clean up all `_wd_seo_*` post meta and term meta in addition to options, transients, and the custom index table.
+* Full WordPress Coding Standards (WPCS) and Plugin Check compliance, hook/function docblocks, GPLv2+ `LICENSE`, `README.md`, and `CHANGELOG.md`.
 
 = 0.4.3 =
 * Stack checkbox groups with long, sentence-style labels one per line on every settings tab; short post type and taxonomy pickers remain inline rows.
@@ -45,52 +76,22 @@ WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev (WD). It
 
 = 0.4.1 =
 * Added "Include post types" to the AI & llms.txt tab to choose which public post types appear in /llms.txt and /llms-full.txt. Posts and pages remain the default.
-* Exposed the selection in WP-CLI, the settings abilities, and the wd_seo_llms_post_types filter. Existing limits and independent Markdown settings are unchanged.
+* Exposed the selection in WP-CLI, the settings abilities, and the wd_seo_llms_post_types filter.
 
 = 0.4.0 =
-* Scale architecture for large sites (tested at 20,000+ posts).
-* Added custom `{prefix}wd_seo_index` database table (dbDelta, versioned, dropped on uninstall) for instant audit reads and indexed duplicate title/description detection.
-* Added batched index rebuilding via WP-Cron, REST/AJAX progress bar on the Audit tab, `wp wd-seo audit --rebuild` CLI progress bar, and `wd-seo/audit-rebuild` ability.
-* Added incremental index updates on post save/delete/trash/status changes and term create/edit/delete.
-* Replaced unbounded sitemap exclusion queries with indexed `NOT EXISTS` SQL subqueries on postmeta/termmeta.
-* Capped `/llms.txt` (default 500 posts), `/llms-full.txt` (default 50 items), and Markdown posts-page listings with configurable settings/filters and automatic transient caching on sites with >100 published items.
-
+* Scale architecture for large sites (tested at 20,000+ posts): custom `{prefix}wd_seo_index` table, batched rebuilds, incremental updates, indexed `NOT EXISTS` sitemap exclusions, and capped/auto-cached `/llms.txt` and `/llms-full.txt`.
 
 = 0.3.2 =
-* Show a saved PageSpeed API key as a masked placeholder with its last four characters, and remove the separate Saved label.
-* Align the Remove saved key checkbox on the same row as the API key field, wrapping on narrow screens.
+* Show a saved PageSpeed API key as a masked placeholder with its last four characters, and align the Remove saved key checkbox.
 
 = 0.3.1 =
-* PageSpeed tracking is limited to the homepage, mobile and desktop. The URL list setting was removed.
-* The post SEO box no longer queues PageSpeed runs. It shows a small Check PageSpeed link to the full report.
-* Added a front-end admin bar SEO menu for users who can edit the current post or term, and for administrators on other views. It links to Check PageSpeed, Edit SEO, and SEO settings.
-* The admin bar node can be disabled with the wd_seo_admin_bar_enabled filter.
-* Upgrade cleanup removes queued per-URL PageSpeed jobs, stored results for non-home URLs, and the old URL list option.
-* The API key help text notes that keyless requests share Google's quota and are often rate limited, and links to Get a free API key.
-
+* PageSpeed tracking limited to the homepage; post meta box links to full report; added front-end admin bar SEO menu.
 
 = 0.3.0 =
-* Optional PageSpeed Insights scores, off by default, configured on the Audit tab.
-* Runs the PageSpeed Insights API v5 for performance, accessibility, best practices, and SEO, on mobile and desktop.
-* Optional API key stored separately and never printed in the settings form.
-* WP-Cron schedule of weekly, monthly, or off. Jobs are queued one URL and strategy at a time.
-* Stores the latest compact result and the last 6 runs per URL and strategy, with autoload off.
-* Audit tab Performance section and post meta box scores, with Run again / Run now and a link to the full report.
-* WP-CLI: wp wd-seo speed run and wp wd-seo speed status.
-* Abilities: wd-seo/speed-status and wd-seo/speed-run.
+* Optional PageSpeed Insights scores on the Audit tab, with WP-Cron scheduling, WP-CLI, and Abilities API.
 
 = 0.2.1 =
-* Title template fields show tokens as inline chips, with click or drag insertion from the token palette.
-* Chips inside a field can be dragged to reorder, removed with a small x button, or removed by dragging them out of the field.
-* Keyboard support: Backspace or Delete removes a focused chip, and arrow keys move the caret between chips and text.
-* Token spacing is normalized automatically, and the saved value remains the plain token template.
-* The same token field is used for the homepage title override, post type and taxonomy templates, the post SEO title, and the term SEO title.
-* Admin labels are unbranded: the Settings submenu, post meta box, and term section say SEO. The settings page heading remains WD SEO.
+* Token chips in title template fields with drag/keyboard editing and unbranded SEO admin labels.
 
 = 0.1.0 =
-* Initial working prototype release.
-* Titles, meta descriptions, canonicals, robots, Open Graph, X cards, and lean JSON-LD @graph.
-* Core wp-sitemap.xml filtering and /sitemap_index.xml redirect.
-* /llms.txt, /llms-full.txt, and .md / ?format=markdown / Accept: text/markdown endpoints.
-* Clean native Settings -> WD SEO admin UI, post meta box, and term edit fields.
-* WP-CLI (`wp wd-seo`), REST `register_meta`, and Abilities API registrations.
+* Initial release.

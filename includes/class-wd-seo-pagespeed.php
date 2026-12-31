@@ -19,9 +19,11 @@ class WD_SEO_PageSpeed {
 	const JOB_HOOK       = 'wd_seo_pagespeed_job';
 	const HISTORY_LIMIT  = 6;
 	const JOB_SPACING    = 90;
+	const PENDING_TTL    = 900;
+	const HTTP_TIMEOUT   = 60;
 
 	/**
-	 * Register cron, REST, and schedule sync.
+	 * Register cron, REST, and schedule sync hooks.
 	 */
 	public static function init() {
 		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
@@ -37,7 +39,7 @@ class WD_SEO_PageSpeed {
 	/**
 	 * Add a monthly cron schedule. Weekly already exists in core.
 	 *
-	 * @param array<string, array<string, mixed>> $schedules Schedules.
+	 * @param array<string, array<string, mixed>> $schedules Existing cron schedules.
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function cron_schedules( $schedules ) {
@@ -49,7 +51,6 @@ class WD_SEO_PageSpeed {
 		}
 		return $schedules;
 	}
-
 
 	/**
 	 * One-time cleanup for 0.3.1: drop per-URL jobs, non-home results, and the URL list.
@@ -92,7 +93,7 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
-	 * Whether the PageSpeed feature is enabled.
+	 * Whether the PageSpeed feature is explicitly opted into.
 	 *
 	 * @return bool
 	 */
@@ -164,11 +165,34 @@ class WD_SEO_PageSpeed {
 	/**
 	 * Normalize a URL for storage lookup.
 	 *
-	 * @param string $url URL.
+	 * @param string $url URL to normalize.
 	 * @return string
 	 */
 	public static function normalize_url( $url ) {
 		return untrailingslashit( esc_url_raw( trim( (string) $url ) ) );
+	}
+
+	/**
+	 * Validate that a target URL uses HTTP(S) and belongs to this site's host.
+	 *
+	 * Prevents using the PageSpeed endpoint to probe arbitrary external or internal URLs.
+	 *
+	 * @param string $url Candidate URL.
+	 * @return string|WP_Error Validated URL or error.
+	 */
+	public static function validate_url( $url ) {
+		$url = esc_url_raw( trim( (string) $url ), array( 'http', 'https' ) );
+		if ( '' === $url ) {
+			return new WP_Error( 'wd_seo_speed_invalid_url', __( 'A valid http or https URL is required.', 'wd-seo' ), array( 'status' => 400 ) );
+		}
+
+		$target_host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		$site_host   = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+		if ( '' === $target_host || $target_host !== $site_host ) {
+			return new WP_Error( 'wd_seo_speed_invalid_host', __( 'PageSpeed checks are restricted to URLs on this site.', 'wd-seo' ), array( 'status' => 400 ) );
+		}
+
+		return $url;
 	}
 
 	/**
@@ -226,10 +250,10 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
-	 * Queue URL/strategy jobs.
+	 * Queue URL/strategy cron jobs.
 	 *
-	 * @param array<int, string> $urls       URLs.
-	 * @param array<int, string> $strategies Strategies.
+	 * @param array<int, string> $urls       URLs to queue.
+	 * @param array<int, string> $strategies Strategies to queue.
 	 * @param int                $delay      Seconds before the first job.
 	 * @return int Number of jobs queued.
 	 */
@@ -238,16 +262,20 @@ class WD_SEO_PageSpeed {
 		$offset  = max( 0, (int) $delay );
 		$pending = self::pending();
 		foreach ( $urls as $url ) {
+			$validated = self::validate_url( $url );
+			if ( is_wp_error( $validated ) ) {
+				continue;
+			}
 			foreach ( $strategies as $strategy ) {
 				$strategy = self::sanitize_strategy( $strategy );
 				if ( '' === $strategy ) {
 					continue;
 				}
-				if ( wp_next_scheduled( self::JOB_HOOK, array( $url, $strategy ) ) ) {
+				if ( wp_next_scheduled( self::JOB_HOOK, array( $validated, $strategy ) ) ) {
 					continue;
 				}
-				wp_schedule_single_event( time() + $offset, self::JOB_HOOK, array( $url, $strategy ) );
-				$pending[ self::pending_key( $url, $strategy ) ] = time();
+				wp_schedule_single_event( time() + $offset, self::JOB_HOOK, array( $validated, $strategy ) );
+				$pending[ self::pending_key( $validated, $strategy ) ] = time();
 				$offset += self::JOB_SPACING;
 				++$queued;
 			}
@@ -259,8 +287,8 @@ class WD_SEO_PageSpeed {
 	/**
 	 * Cron job: run one URL and strategy.
 	 *
-	 * @param string $url      URL.
-	 * @param string $strategy Strategy.
+	 * @param string $url      Target URL.
+	 * @param string $strategy Strategy (mobile or desktop).
 	 */
 	public static function run_job( $url, $strategy ) {
 		self::run( (string) $url, (string) $strategy );
@@ -268,17 +296,159 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
+	 * Write a structured diagnostic line when WP_DEBUG is enabled. Never logs API keys.
+	 *
+	 * @param string               $event   Short event identifier.
+	 * @param array<string, mixed> $context Safe diagnostic metadata.
+	 */
+	private static function log( $event, array $context = array() ) {
+		if ( ! defined( 'WP_DEBUG' ) || ! WP_DEBUG ) {
+			return;
+		}
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		error_log( '[WD SEO PageSpeed] ' . $event . ' ' . wp_json_encode( $context ) );
+	}
+
+	/**
+	 * Classify a WP_Error from wp_safe_remote_get into a clear admin-facing error.
+	 *
+	 * @param WP_Error $error Transport error.
+	 * @return array{type: string, message: string}
+	 */
+	private static function classify_wp_error( WP_Error $error ) {
+		$code = (string) $error->get_error_code();
+		$raw  = sanitize_text_field( (string) $error->get_error_message() );
+		$low  = strtolower( $raw );
+
+		if ( 'http_request_timed_out' === $code || false !== strpos( $low, 'timed out' ) || false !== strpos( $low, 'curl error 28' ) ) {
+			return array(
+				'type'    => 'timeout',
+				'message' => sprintf(
+					/* translators: %d: request timeout in seconds. */
+					__( 'PageSpeed Insights timed out after %d seconds. Google can be slow under load; try again shortly.', 'wd-seo' ),
+					self::HTTP_TIMEOUT
+				),
+			);
+		}
+
+		return array(
+			'type'    => 'no_response',
+			'message' => sprintf(
+				/* translators: %s: transport error message. */
+				__( 'No response from Google PageSpeed Insights (connection error): %s', 'wd-seo' ),
+				$raw
+			),
+		);
+	}
+
+	/**
+	 * Classify an HTTP or API error payload from Google PageSpeed Insights.
+	 *
+	 * @param int                       $code     HTTP status code.
+	 * @param array<string, mixed>|null $body     Decoded JSON body, or null if invalid.
+	 * @param string                    $raw_body Raw response body.
+	 * @param bool                      $has_key  Whether an API key was sent.
+	 * @return array{type: string, message: string}
+	 */
+	private static function classify_http_error( $code, $body, $raw_body, $has_key ) {
+		if ( 0 === $code || '' === trim( $raw_body ) ) {
+			return array(
+				'type'    => 'no_response',
+				'message' => __( 'PageSpeed Insights returned an empty response. Try again shortly.', 'wd-seo' ),
+			);
+		}
+
+		if ( ! is_array( $body ) ) {
+			return array(
+				'type'    => 'invalid_json',
+				'message' => sprintf(
+					/* translators: %d: HTTP status code. */
+					__( 'PageSpeed Insights returned an unreadable response (HTTP %d).', 'wd-seo' ),
+					$code
+				),
+			);
+		}
+
+		$api_msg    = isset( $body['error']['message'] ) ? sanitize_text_field( (string) $body['error']['message'] ) : '';
+		$api_status = isset( $body['error']['status'] ) ? strtoupper( (string) $body['error']['status'] ) : '';
+		$reason     = '';
+		if ( ! empty( $body['error']['details'] ) && is_array( $body['error']['details'] ) ) {
+			foreach ( $body['error']['details'] as $detail ) {
+				if ( is_array( $detail ) && ! empty( $detail['reason'] ) ) {
+					$reason = strtoupper( (string) $detail['reason'] );
+					break;
+				}
+			}
+		}
+		if ( '' === $reason && ! empty( $body['error']['errors'][0]['reason'] ) ) {
+			$reason = strtoupper( (string) $body['error']['errors'][0]['reason'] );
+		}
+
+		if ( 429 === $code || 'RESOURCE_EXHAUSTED' === $api_status || in_array( $reason, array( 'RATELIMITEXCEEDED', 'DAILYLIMITEXCEEDED', 'QUOTAEXCEEDED' ), true ) ) {
+			$hint = $has_key
+				? __( 'Your Google Cloud project PageSpeed quota was reached.', 'wd-seo' )
+				: __( 'Keyless requests share Google\'s public quota. Add a free PageSpeed Insights API key above to avoid rate limits.', 'wd-seo' );
+			return array(
+				'type'    => 'quota',
+				'message' => trim( __( 'PageSpeed Insights quota exceeded (HTTP 429).', 'wd-seo' ) . ' ' . $hint ),
+			);
+		}
+
+		if ( 403 === $code || 'PERMISSION_DENIED' === $api_status || in_array( $reason, array( 'ACCESS_DENIED', 'API_KEY_INVALID', 'SERVICE_DISABLED', 'FORBIDDEN' ), true ) ) {
+			if ( $has_key ) {
+				$msg = sprintf(
+					/* translators: 1: HTTP status code, 2: API error message. */
+					__( 'API key rejected (HTTP %1$d): %2$s Ensure the PageSpeed Insights API is enabled in Google Cloud and the key has no HTTP referrer restriction blocking server requests.', 'wd-seo' ),
+					$code,
+					'' !== $api_msg ? $api_msg : __( 'Permission denied.', 'wd-seo' )
+				);
+			} else {
+				$msg = sprintf(
+					/* translators: 1: HTTP status code, 2: API error message. */
+					__( 'PageSpeed Insights denied the request (HTTP %1$d): %2$s', 'wd-seo' ),
+					$code,
+					'' !== $api_msg ? $api_msg : __( 'Permission denied.', 'wd-seo' )
+				);
+			}
+			return array(
+				'type'    => 'api_key',
+				'message' => $msg,
+			);
+		}
+
+		return array(
+			'type'    => 'http_error',
+			'message' => sprintf(
+				/* translators: 1: HTTP status code, 2: API error message. */
+				__( 'PageSpeed Insights error (HTTP %1$d): %2$s', 'wd-seo' ),
+				$code,
+				'' !== $api_msg ? $api_msg : __( 'Request failed.', 'wd-seo' )
+			),
+		);
+	}
+
+	/**
 	 * Run PageSpeed Insights for one URL and strategy and store a compact result.
 	 *
-	 * @param string $url      URL.
-	 * @param string $strategy mobile|desktop.
+	 * Requires explicit opt-in via the pagespeed_enabled setting.
+	 *
+	 * @param string $url      Target URL on this site.
+	 * @param string $strategy Strategy: mobile or desktop.
 	 * @return array<string, mixed>|WP_Error
 	 */
 	public static function run( $url, $strategy ) {
-		$url      = esc_url_raw( trim( (string) $url ) );
+		if ( ! self::is_enabled() ) {
+			return new WP_Error( 'wd_seo_speed_disabled', __( 'PageSpeed scores are disabled. Enable them in SEO Settings to run checks.', 'wd-seo' ), array( 'status' => 400 ) );
+		}
+
+		$validated = self::validate_url( $url );
+		if ( is_wp_error( $validated ) ) {
+			return $validated;
+		}
+		$url      = $validated;
 		$strategy = self::sanitize_strategy( $strategy );
-		if ( '' === $url || '' === $strategy ) {
-			return new WP_Error( 'wd_seo_speed_invalid', __( 'A URL and a strategy of mobile or desktop are required.', 'wd-seo' ) );
+		if ( '' === $strategy ) {
+			return new WP_Error( 'wd_seo_speed_invalid', __( 'Strategy must be mobile or desktop.', 'wd-seo' ), array( 'status' => 400 ) );
 		}
 
 		$endpoint = add_query_arg(
@@ -291,41 +461,75 @@ class WD_SEO_PageSpeed {
 		foreach ( array( 'performance', 'accessibility', 'best-practices', 'seo' ) as $category ) {
 			$endpoint .= '&category=' . rawurlencode( $category );
 		}
-		$key = (string) get_option( self::KEY_OPTION, '' );
-		if ( '' !== $key ) {
+		$key     = (string) get_option( self::KEY_OPTION, '' );
+		$has_key = '' !== $key;
+		if ( $has_key ) {
 			$endpoint = add_query_arg( 'key', $key, $endpoint );
 		}
 
-		$response = wp_remote_get(
+		$started  = microtime( true );
+		$response = wp_safe_remote_get(
 			$endpoint,
 			array(
-				'timeout' => 60,
+				'timeout' => self::HTTP_TIMEOUT,
 				'headers' => array( 'Accept' => 'application/json' ),
 			)
 		);
+		$elapsed  = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 		if ( is_wp_error( $response ) ) {
-			$result = self::error_result( $url, $strategy, $response->get_error_message() );
+			$classified = self::classify_wp_error( $response );
+			self::log(
+				'request_error',
+				array(
+					'url'         => $url,
+					'strategy'    => $strategy,
+					'has_key'     => $has_key,
+					'duration_ms' => $elapsed,
+					'error_type'  => $classified['type'],
+					'wp_code'     => $response->get_error_code(),
+					'message'     => $response->get_error_message(),
+				)
+			);
+			$result = self::error_result( $url, $strategy, $classified['message'], 0, $classified['type'] );
 			self::store( $result );
 			return $result;
 		}
 
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$code     = (int) wp_remote_retrieve_response_code( $response );
+		$raw_body = (string) wp_remote_retrieve_body( $response );
+		$body     = json_decode( $raw_body, true );
 		if ( 200 !== $code || ! is_array( $body ) ) {
-			$message = __( 'PageSpeed Insights request failed.', 'wd-seo' );
-			if ( is_array( $body ) && isset( $body['error']['message'] ) ) {
-				$message = sanitize_text_field( (string) $body['error']['message'] );
-			}
-			if ( 429 === $code ) {
-				$message = __( 'PageSpeed Insights rate limit reached.', 'wd-seo' ) . ' ' . $message;
-			}
-			$result = self::error_result( $url, $strategy, $message, $code );
+			$classified = self::classify_http_error( $code, is_array( $body ) ? $body : null, $raw_body, $has_key );
+			self::log(
+				'api_error',
+				array(
+					'url'         => $url,
+					'strategy'    => $strategy,
+					'has_key'     => $has_key,
+					'duration_ms' => $elapsed,
+					'http_status' => $code,
+					'error_type'  => $classified['type'],
+					'message'     => $classified['message'],
+				)
+			);
+			$result = self::error_result( $url, $strategy, $classified['message'], $code, $classified['type'] );
 			self::store( $result );
 			return $result;
 		}
 
 		$result = self::compact_result( $url, $strategy, $body );
+		self::log(
+			'request_ok',
+			array(
+				'url'         => $url,
+				'strategy'    => $strategy,
+				'has_key'     => $has_key,
+				'duration_ms' => $elapsed,
+				'http_status' => $code,
+				'scores'      => $result['scores'],
+			)
+		);
 		self::store( $result );
 		return $result;
 	}
@@ -333,7 +537,7 @@ class WD_SEO_PageSpeed {
 	/**
 	 * Build a compact stored result from the PSI response.
 	 *
-	 * @param string               $url      URL.
+	 * @param string               $url      Target URL.
 	 * @param string               $strategy Strategy.
 	 * @param array<string, mixed> $body     Decoded response.
 	 * @return array<string, mixed>
@@ -350,12 +554,14 @@ class WD_SEO_PageSpeed {
 		}
 
 		return array(
-			'url'      => $url,
-			'strategy' => $strategy,
-			'fetched'  => time(),
-			'scores'   => $scores,
-			'field'    => self::field_data( $body ),
-			'error'    => '',
+			'url'        => $url,
+			'strategy'   => $strategy,
+			'fetched'    => time(),
+			'scores'     => $scores,
+			'field'      => self::field_data( $body ),
+			'error'      => '',
+			'error_type' => '',
+			'status'     => 200,
 		);
 	}
 
@@ -393,28 +599,30 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
-	 * Error result.
+	 * Build a compact error result.
 	 *
-	 * @param string $url      URL.
-	 * @param string $strategy Strategy.
-	 * @param string $message  Error message.
-	 * @param int    $code     HTTP status.
+	 * @param string $url        Target URL.
+	 * @param string $strategy   Strategy.
+	 * @param string $message    Error message.
+	 * @param int    $code       HTTP status code.
+	 * @param string $error_type Classified error type.
 	 * @return array<string, mixed>
 	 */
-	private static function error_result( $url, $strategy, $message, $code = 0 ) {
+	private static function error_result( $url, $strategy, $message, $code = 0, $error_type = 'http_error' ) {
 		return array(
-			'url'      => $url,
-			'strategy' => $strategy,
-			'fetched'  => time(),
-			'scores'   => array(
+			'url'        => $url,
+			'strategy'   => $strategy,
+			'fetched'    => time(),
+			'scores'     => array(
 				'performance'    => null,
 				'accessibility'  => null,
 				'best-practices' => null,
 				'seo'            => null,
 			),
-			'field'    => null,
-			'error'    => sanitize_text_field( $message ),
-			'status'   => (int) $code,
+			'field'      => null,
+			'error'      => sanitize_text_field( $message ),
+			'error_type' => sanitize_key( $error_type ),
+			'status'     => (int) $code,
 		);
 	}
 
@@ -435,7 +643,7 @@ class WD_SEO_PageSpeed {
 		}
 		$history = isset( $all[ $key ][ $strategy ]['history'] ) && is_array( $all[ $key ][ $strategy ]['history'] ) ? $all[ $key ][ $strategy ]['history'] : array();
 		array_unshift( $history, $result );
-		$history = array_slice( $history, 0, self::HISTORY_LIMIT );
+		$history                  = array_slice( $history, 0, self::HISTORY_LIMIT );
 		$all[ $key ][ $strategy ] = array(
 			'latest'  => $result,
 			'history' => $history,
@@ -450,7 +658,7 @@ class WD_SEO_PageSpeed {
 	/**
 	 * Latest stored result for a URL and strategy.
 	 *
-	 * @param string $url      URL.
+	 * @param string $url      Target URL.
 	 * @param string $strategy Strategy.
 	 * @return array<string, mixed>|null
 	 */
@@ -473,7 +681,7 @@ class WD_SEO_PageSpeed {
 		$urls = '' !== trim( (string) $url ) ? array( esc_url_raw( trim( (string) $url ) ) ) : self::urls();
 		$rows = array();
 		foreach ( $urls as $item ) {
-			$row = array(
+			$row    = array(
 				'url'     => $item,
 				'mobile'  => self::latest( $item, 'mobile' ),
 				'desktop' => self::latest( $item, 'desktop' ),
@@ -494,19 +702,32 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
-	 * Pending map.
+	 * Pending map, pruned of entries older than PENDING_TTL.
 	 *
 	 * @return array<string, int>
 	 */
 	public static function pending() {
 		$pending = get_option( self::PENDING_OPTION, array() );
-		return is_array( $pending ) ? $pending : array();
+		if ( ! is_array( $pending ) ) {
+			return array();
+		}
+		$now   = time();
+		$clean = array();
+		foreach ( $pending as $key => $ts ) {
+			if ( ( $now - (int) $ts ) < self::PENDING_TTL ) {
+				$clean[ $key ] = (int) $ts;
+			}
+		}
+		if ( count( $clean ) !== count( $pending ) ) {
+			update_option( self::PENDING_OPTION, $clean, false );
+		}
+		return $clean;
 	}
 
 	/**
-	 * Pending key.
+	 * Pending key for a URL and strategy.
 	 *
-	 * @param string $url      URL.
+	 * @param string $url      Target URL.
 	 * @param string $strategy Strategy.
 	 * @return string
 	 */
@@ -517,7 +738,7 @@ class WD_SEO_PageSpeed {
 	/**
 	 * Whether a URL/strategy is queued.
 	 *
-	 * @param string $url      URL.
+	 * @param string $url      Target URL.
 	 * @param string $strategy Strategy.
 	 * @return bool
 	 */
@@ -529,7 +750,7 @@ class WD_SEO_PageSpeed {
 	/**
 	 * Clear one pending flag.
 	 *
-	 * @param string $url      URL.
+	 * @param string $url      Target URL.
 	 * @param string $strategy Strategy.
 	 */
 	public static function clear_pending( $url, $strategy ) {
@@ -539,7 +760,7 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
-	 * Sanitize strategy.
+	 * Sanitize strategy slug.
 	 *
 	 * @param string $strategy Strategy.
 	 * @return string
@@ -564,9 +785,9 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
-	 * Score band.
+	 * Score band classification for badge styling.
 	 *
-	 * @param int|null $score Score.
+	 * @param int|null $score Lighthouse score (0-100) or null.
 	 * @return string
 	 */
 	public static function score_band( $score ) {
@@ -603,6 +824,10 @@ class WD_SEO_PageSpeed {
 						'type' => 'string',
 						'enum' => array( 'mobile', 'desktop', 'both' ),
 					),
+					'sync'     => array(
+						'type'    => 'boolean',
+						'default' => true,
+					),
 				),
 			)
 		);
@@ -627,36 +852,62 @@ class WD_SEO_PageSpeed {
 	}
 
 	/**
-	 * Queue a run and return immediately.
+	 * Run or queue a PageSpeed check via REST.
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * Manual admin runs default to synchronous execution (one strategy per HTTP request)
+	 * so sites with DISABLE_WP_CRON receive results immediately instead of stalling on cron.
+	 *
+	 * @param WP_REST_Request $request REST request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function rest_run( $request ) {
 		if ( ! self::is_enabled() ) {
 			return new WP_Error( 'wd_seo_speed_disabled', __( 'PageSpeed scores are disabled.', 'wd-seo' ), array( 'status' => 400 ) );
 		}
-		$url = esc_url_raw( (string) $request->get_param( 'url' ) );
-		if ( '' === $url ) {
-			return new WP_Error( 'wd_seo_speed_invalid', __( 'A URL is required.', 'wd-seo' ), array( 'status' => 400 ) );
+		$validated = self::validate_url( (string) $request->get_param( 'url' ) );
+		if ( is_wp_error( $validated ) ) {
+			return $validated;
 		}
-		$strategy = (string) $request->get_param( 'strategy' );
+		$strategy   = (string) $request->get_param( 'strategy' );
 		$strategies = ( '' === $strategy || 'both' === $strategy ) ? array( 'mobile', 'desktop' ) : array( self::sanitize_strategy( $strategy ) );
 		$strategies = array_values( array_filter( $strategies ) );
 		if ( ! $strategies ) {
 			return new WP_Error( 'wd_seo_speed_invalid', __( 'Strategy must be mobile, desktop, or both.', 'wd-seo' ), array( 'status' => 400 ) );
 		}
-		self::queue_urls( array( $url ), $strategies, 1 );
+
+		$sync = $request->get_param( 'sync' );
+		$sync = null === $sync ? true : (bool) $sync;
+
+		if ( $sync ) {
+			// Give PHP enough headroom for a single 60-second PSI call.
+			if ( function_exists( 'set_time_limit' ) ) {
+				@set_time_limit( self::HTTP_TIMEOUT + 15 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,Squiz.PHP.DiscouragedFunctions.Discouraged
+			}
+			$ran = array();
+			foreach ( $strategies as $strat ) {
+				$res = self::run( $validated, $strat );
+				self::clear_pending( $validated, $strat );
+				if ( is_wp_error( $res ) ) {
+					return $res;
+				}
+				$ran[ $strat ] = $res;
+			}
+			$payload        = self::status( $validated );
+			$payload['ran'] = $ran;
+			return rest_ensure_response( $payload );
+		}
+
+		self::queue_urls( array( $validated ), $strategies, 1 );
 		if ( function_exists( 'spawn_cron' ) ) {
 			spawn_cron();
 		}
-		return rest_ensure_response( self::status( $url ) );
+		return rest_ensure_response( self::status( $validated ) );
 	}
 
 	/**
-	 * REST status.
+	 * REST status endpoint.
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request REST request.
 	 * @return WP_REST_Response
 	 */
 	public static function rest_status( $request ) {

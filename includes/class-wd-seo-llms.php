@@ -30,6 +30,8 @@ class WD_SEO_LLMS {
 
 	/**
 	 * Clear cached llms.txt and llms-full.txt transients.
+	 *
+	 * @param int $post_id Optional post ID from save_post hook.
 	 */
 	public static function flush_cache( $post_id = 0 ) {
 		if ( $post_id && ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) ) {
@@ -125,8 +127,7 @@ class WD_SEO_LLMS {
 	private static function link_line( WP_Post $post, $desc = null ) {
 		$d   = null === $desc ? WD_SEO_Meta::extract_post_summary( $post ) : $desc;
 		$url = self::has_markdown( $post ) ? WD_SEO_Markdown::get_md_url( $post ) : (string) get_permalink( $post );
-		return '- [' . WD_SEO_Meta::clean_post_title( $post ) . '](' . $url . ')' . ( '' !== $d ? ': ' . $d : '' ) . "
-";
+		return '- [' . WD_SEO_Meta::clean_post_title( $post ) . '](' . $url . ')' . ( '' !== $d ? ': ' . $d : '' ) . "\n";
 	}
 
 	/**
@@ -161,7 +162,7 @@ class WD_SEO_LLMS {
 		$md_types = (array) WD_SEO_Markdown::get_allowed_post_types();
 		foreach ( array_diff( $types, $md_types ) as $type ) {
 			$found = get_page_by_path( $slug, OBJECT, $type );
-			if ( $found instanceof WP_Post && 'publish' === $found->post_status && ! post_password_required( $found ) ) {
+			if ( $found instanceof WP_Post && 'publish' === $found->post_status && '' === (string) $found->post_password && ! post_password_required( $found ) ) {
 				return $found;
 			}
 		}
@@ -225,6 +226,7 @@ class WD_SEO_LLMS {
 	/**
 	 * Query published posts ordered newest-first.
 	 *
+	 * @param int $limit Maximum posts to return.
 	 * @return WP_Post[]
 	 */
 	private static function get_published_posts( $limit = 500 ) {
@@ -232,6 +234,7 @@ class WD_SEO_LLMS {
 			array(
 				'post_type'              => 'post',
 				'post_status'            => 'publish',
+				'has_password'           => false,
 				'posts_per_page'         => max( 1, (int) $limit ),
 				'orderby'                => 'date',
 				'order'                  => 'DESC',
@@ -253,6 +256,7 @@ class WD_SEO_LLMS {
 			array(
 				'post_type'              => 'page',
 				'post_status'            => 'publish',
+				'has_password'           => false,
 				'posts_per_page'         => max( 1, (int) $limit ),
 				'orderby'                => array(
 					'menu_order' => 'ASC',
@@ -280,31 +284,30 @@ class WD_SEO_LLMS {
 			}
 		}
 
+		/**
+		 * Filter the maximum number of items included in /llms.txt.
+		 *
+		 * @param int $max_items Maximum item count.
+		 */
 		$max_items   = max( 1, (int) apply_filters( 'wd_seo_llms_max_items', (int) WD_SEO_Options::get( 'llms_max_items', 500 ) ) );
 		$types       = self::get_post_types();
 		$posts       = in_array( 'post', $types, true ) ? self::get_published_posts( $max_items ) : array();
 		$pages       = in_array( 'page', $types, true ) ? self::get_published_pages( $max_items ) : array();
 		$counts      = self::published_counts( $types );
 		$total_posts = isset( $counts['post'] ) ? $counts['post'] : 0;
-		$blockquote = trim( (string) WD_SEO_Options::get( 'llms_blockquote', '' ) );
+		$blockquote  = trim( (string) WD_SEO_Options::get( 'llms_blockquote', '' ) );
 		if ( '' === $blockquote ) {
 			$blockquote = html_entity_decode( wp_strip_all_tags( get_bloginfo( 'description' ) ), ENT_QUOTES, 'UTF-8' );
 		}
 
-		$out = '# ' . get_bloginfo( 'name' ) . "
-
-";
+		$out = '# ' . get_bloginfo( 'name' ) . "\n\n";
 		if ( '' !== $blockquote ) {
-			$out .= '> ' . $blockquote . "
-
-";
+			$out .= '> ' . $blockquote . "\n\n";
 		}
 
 		$intro = trim( (string) WD_SEO_Options::get( 'llms_intro', '' ) );
 		if ( '' !== $intro ) {
-			$out .= $intro . "
-
-";
+			$out .= $intro . "\n\n";
 		}
 
 		// Standard "How to read this site as an agent" bullets.
@@ -344,18 +347,14 @@ class WD_SEO_LLMS {
 		$intro_links = apply_filters( 'wd_seo_llms_intro_links', $intro_links );
 
 		if ( ! empty( $intro_links ) ) {
-			$out .= "How to read this site as an agent:
-
-";
+			$out .= "How to read this site as an agent:\n\n";
 			foreach ( $intro_links as $line ) {
 				$line = trim( (string) $line );
 				if ( '' !== $line ) {
-					$out .= '- ' . ltrim( $line, "- 	" ) . "
-";
+					$out .= '- ' . ltrim( $line, '- 	' ) . "\n";
 				}
 			}
-			$out .= "
-";
+			$out .= "\n";
 		}
 
 		$listed = array();
@@ -365,9 +364,7 @@ class WD_SEO_LLMS {
 		$featured_heading = trim( (string) WD_SEO_Options::get( 'llms_featured_heading', '' ) );
 		if ( '' !== $featured_raw ) {
 			if ( '' !== $featured_heading ) {
-				$out .= $featured_heading . "
-
-";
+				$out .= $featured_heading . "\n\n";
 			}
 			foreach ( preg_split( '/\r?\n/', $featured_raw ) as $line ) {
 				$line = trim( $line );
@@ -410,10 +407,7 @@ class WD_SEO_LLMS {
 					}
 				}
 				if ( '' !== $lines ) {
-					$out .= "
-" . $heading . "
-
-" . $lines;
+					$out .= "\n" . $heading . "\n\n" . $lines;
 				}
 			}
 			$other = '';
@@ -424,10 +418,7 @@ class WD_SEO_LLMS {
 				}
 			}
 			if ( '' !== $other ) {
-				$out .= "
-## Other posts
-
-" . $other;
+				$out .= "\n## Other posts\n\n" . $other;
 			}
 		} else {
 			$post_lines = '';
@@ -438,34 +429,27 @@ class WD_SEO_LLMS {
 				}
 			}
 			if ( '' !== $post_lines ) {
-				$out .= "
-## Posts
-
-" . $post_lines;
+				$out .= "\n## Posts\n\n" . $post_lines;
 			}
 		}
 
 		// Pages section.
-		$page_lines     = '';
-		$front_id       = (int) get_option( 'page_on_front' );
-		$posts_page_id  = (int) get_option( 'page_for_posts' );
+		$page_lines    = '';
+		$front_id      = (int) get_option( 'page_on_front' );
+		$posts_page_id = (int) get_option( 'page_for_posts' );
 		foreach ( $pages as $p ) {
 			if ( in_array( $p->ID, $listed, true ) || $front_id === $p->ID ) {
 				continue;
 			}
 			if ( $posts_page_id === $p->ID ) {
 				$url         = WD_SEO_Options::get( 'markdown_enabled', true ) ? WD_SEO_Markdown::get_md_url( $p ) : (string) get_permalink( $p );
-				$page_lines .= '- [' . WD_SEO_Meta::clean_post_title( $p ) . '](' . $url . '): the list of all posts.' . "
-";
+				$page_lines .= '- [' . WD_SEO_Meta::clean_post_title( $p ) . '](' . $url . '): the list of all posts.' . "\n";
 				continue;
 			}
 			$page_lines .= self::link_line( $p );
 		}
 		if ( '' !== $page_lines ) {
-			$out .= "
-## Pages
-
-" . $page_lines;
+			$out .= "\n## Pages\n\n" . $page_lines;
 		}
 
 		// Custom post type sections, in the order selected.
@@ -480,8 +464,8 @@ class WD_SEO_LLMS {
 				if ( isset( $listed_map[ $p->ID ] ) ) {
 					continue;
 				}
-				$custom_txt           .= self::link_line( $p );
-				$listed_map[ $p->ID ]  = true;
+				$custom_txt          .= self::link_line( $p );
+				$listed_map[ $p->ID ] = true;
 			}
 			if ( '' !== $custom_txt ) {
 				$out .= "\n## " . $heading . "\n\n" . $custom_txt;
@@ -517,19 +501,15 @@ class WD_SEO_LLMS {
 				if ( empty( $item['title'] ) || empty( $item['url'] ) ) {
 					continue;
 				}
-				$sec = ! empty( $item['section'] ) ? (string) $item['section'] : 'Additional documentation';
+				$sec  = ! empty( $item['section'] ) ? (string) $item['section'] : 'Additional documentation';
 				$line = '- [' . (string) $item['title'] . '](' . (string) $item['url'] . ')';
 				if ( ! empty( $item['description'] ) ) {
 					$line .= ': ' . (string) $item['description'];
 				}
-				$grouped[ $sec ][] = $line . "
-";
+				$grouped[ $sec ][] = $line . "\n";
 			}
 			foreach ( $grouped as $sec => $lines ) {
-				$out .= "
-## " . $sec . "
-
-" . implode( '', $lines );
+				$out .= "\n## " . $sec . "\n\n" . implode( '', $lines );
 			}
 		}
 
@@ -544,12 +524,7 @@ class WD_SEO_LLMS {
 				if ( empty( $section['heading'] ) || empty( $section['lines'] ) || ! is_array( $section['lines'] ) ) {
 					continue;
 				}
-				$out .= "
-" . $section['heading'] . "
-
-" . implode( "
-", $section['lines'] ) . "
-";
+				$out .= "\n" . $section['heading'] . "\n\n" . implode( "\n", $section['lines'] ) . "\n";
 			}
 		}
 
@@ -562,18 +537,14 @@ class WD_SEO_LLMS {
 		// Optional section.
 		$optional_raw = trim( (string) WD_SEO_Options::get( 'llms_optional_links', '' ) );
 		if ( '' !== $optional_raw ) {
-			$out .= "
-## Optional
-
-";
+			$out .= "\n## Optional\n\n";
 			foreach ( preg_split( '/\r?\n/', $optional_raw ) as $line ) {
 				$line = trim( $line );
 				if ( '' === $line ) {
 					continue;
 				}
 				$line = str_replace( '%%home_md%%', home_url( '/?format=markdown' ), $line );
-				$out .= ( 0 === strpos( $line, '- ' ) ? $line : '- ' . $line ) . "
-";
+				$out .= ( 0 === strpos( $line, '- ' ) ? $line : '- ' . $line ) . "\n";
 			}
 		}
 
@@ -606,18 +577,19 @@ class WD_SEO_LLMS {
 			}
 		}
 
-		$max_items   = max( 1, (int) apply_filters( 'wd_seo_llms_full_max_items', (int) WD_SEO_Options::get( 'llms_full_max_items', 50 ) ) );
+		/**
+		 * Filter the maximum number of items included in /llms-full.txt.
+		 *
+		 * @param int $max_items Maximum item count.
+		 */
+		$max_items = max( 1, (int) apply_filters( 'wd_seo_llms_full_max_items', (int) WD_SEO_Options::get( 'llms_full_max_items', 50 ) ) );
 		$types     = self::get_post_types();
 		$counts    = self::published_counts( $types );
 		$total_all = array_sum( $counts );
 		$custom    = array_values( array_diff( $types, array( 'post', 'page' ) ) );
 
-		$out  = '# ' . get_bloginfo( 'name' ) . ": full text
-
-";
-		$out .= '> ' . get_bloginfo( 'description' ) . ' Full Markdown text of every published page and post. Index: ' . home_url( '/llms.txt' ) . "
-
-";
+		$out  = '# ' . get_bloginfo( 'name' ) . ": full text\n\n";
+		$out .= '> ' . get_bloginfo( 'description' ) . ' Full Markdown text of every published page and post. Index: ' . home_url( '/llms.txt' ) . "\n\n";
 
 		/**
 		 * Filter optional extra intro lines at the top of /llms-full.txt.
@@ -626,8 +598,7 @@ class WD_SEO_LLMS {
 		 */
 		$extra = apply_filters( 'wd_seo_llms_full_intro', '' );
 		if ( is_string( $extra ) && '' !== $extra ) {
-			$out .= $extra . "
-";
+			$out .= $extra . "\n";
 		}
 
 		if ( empty( $custom ) ) {
@@ -657,7 +628,6 @@ class WD_SEO_LLMS {
 			if ( count( $items ) > $max_items ) {
 				$items = array_slice( $items, 0, $max_items );
 			}
-
 		} else {
 			// Include custom post types by sharing the total limit across all selected types.
 			$items    = array();
@@ -674,7 +644,7 @@ class WD_SEO_LLMS {
 				}
 				$group = array();
 				$add   = static function ( $candidate ) use ( &$group, $type, $limit ) {
-					if ( $candidate instanceof WP_Post && $candidate->post_type === $type && 'publish' === $candidate->post_status && count( $group ) < $limit ) {
+					if ( $candidate instanceof WP_Post && $candidate->post_type === $type && 'publish' === $candidate->post_status && '' === (string) $candidate->post_password && count( $group ) < $limit ) {
 						foreach ( $group as $existing ) {
 							if ( $existing->ID === $candidate->ID ) {
 								return;
@@ -727,25 +697,16 @@ class WD_SEO_LLMS {
 		}
 
 		foreach ( $items as $p ) {
-			if ( post_password_required( $p ) ) {
+			if ( 'publish' !== $p->post_status || '' !== (string) $p->post_password || post_password_required( $p ) ) {
 				continue;
 			}
 			$body = $p->ID === $front_id ? WD_SEO_Markdown::render_front_page_body() : WD_SEO_Markdown::render_post_body( $p );
-			$out .= "
----
-
-# " . ( $p->ID === $front_id ? 'Home: ' : '' ) . WD_SEO_Meta::clean_post_title( $p ) . "
-
-";
-			$out .= 'URL: ' . get_permalink( $p ) . "  
-";
+			$out .= "\n---\n\n# " . ( $p->ID === $front_id ? 'Home: ' : '' ) . WD_SEO_Meta::clean_post_title( $p ) . "\n\n";
+			$out .= 'URL: ' . get_permalink( $p ) . "  \n";
 			if ( in_array( $p->post_type, array( 'post', 'page' ), true ) || self::has_markdown( $p ) ) {
-				$out .= 'Markdown: ' . WD_SEO_Markdown::get_md_url( $p ) . "
-
-";
+				$out .= 'Markdown: ' . WD_SEO_Markdown::get_md_url( $p ) . "\n\n";
 			}
-			$out .= $body . "
-";
+			$out .= $body . "\n";
 		}
 
 		if ( $total_all > $max_items ) {

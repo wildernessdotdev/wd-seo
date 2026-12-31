@@ -96,7 +96,10 @@ class WD_SEO_Abilities {
 						if ( ! array_key_exists( $k, $all ) ) {
 							return new WP_Error( 'wd_seo_unknown_key', 'Unknown setting key.' );
 						}
-						return array( 'key' => $k, 'value' => $all[ $k ] );
+						return array(
+							'key'   => $k,
+							'value' => $all[ $k ],
+						);
 					}
 					return $all;
 				},
@@ -177,6 +180,10 @@ class WD_SEO_Abilities {
 					$post = get_post( absint( $input['post_id'] ) );
 					if ( ! ( $post instanceof WP_Post ) ) {
 						return new WP_Error( 'wd_seo_not_found', 'Post not found.' );
+					}
+					$is_public = 'publish' === $post->post_status && '' === (string) $post->post_password && is_post_publicly_viewable( $post );
+					if ( ! $is_public && ! current_user_can( 'edit_post', $post->ID ) ) {
+						return new WP_Error( 'wd_seo_forbidden', 'You do not have permission to preview this post.' );
 					}
 					return array(
 						'post_id'              => $post->ID,
@@ -268,8 +275,9 @@ class WD_SEO_Abilities {
 						'resolved_description' => WD_SEO_Meta::resolve_term_description( $term ),
 					);
 				},
-				'permission_callback' => function () {
-					return current_user_can( 'manage_categories' );
+				'permission_callback' => function ( $input ) {
+					$term_id = is_array( $input ) && isset( $input['term_id'] ) ? absint( $input['term_id'] ) : 0;
+					return $term_id ? current_user_can( 'edit_term', $term_id ) : current_user_can( 'manage_categories' );
 				},
 				'meta'                => $readonly_meta,
 			)
@@ -312,8 +320,9 @@ class WD_SEO_Abilities {
 						'meta'    => WD_SEO_Meta::update_term_seo( $term_id, $input ),
 					);
 				},
-				'permission_callback' => function () {
-					return current_user_can( 'manage_categories' );
+				'permission_callback' => function ( $input ) {
+					$term_id = is_array( $input ) && isset( $input['term_id'] ) ? absint( $input['term_id'] ) : 0;
+					return $term_id ? current_user_can( 'edit_term', $term_id ) : false;
 				},
 				'meta'                => $write_meta,
 			)
@@ -375,7 +384,9 @@ class WD_SEO_Abilities {
 				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => function ( $input ) {
-					WD_SEO_Options::update( is_array( $input ) ? $input : array() );
+					$allowed_keys = array( 'sitemap_enabled', 'sitemap_index_alias', 'sitemap_exclude_post_types', 'sitemap_exclude_taxonomies', 'sitemap_exclude_posts', 'sitemap_exclude_terms' );
+					$filtered     = is_array( $input ) ? array_intersect_key( $input, array_flip( $allowed_keys ) ) : array();
+					WD_SEO_Options::update( $filtered );
 					return WD_SEO_Sitemap::get_config();
 				},
 				'permission_callback' => function () {
@@ -558,13 +569,13 @@ class WD_SEO_Abilities {
 				'execute_callback'    => function ( $input = array() ) {
 					$mode = ( is_array( $input ) && isset( $input['mode'] ) && 'sync' === $input['mode'] ) ? 'sync' : 'queue';
 					if ( 'sync' === $mode ) {
-						$state = WD_SEO_Index::start_rebuild( false );
+						$state = WD_SEO_Index::start_rebuild( WD_SEO_Index::DEFAULT_BATCH, false );
 						while ( 'running' === $state['status'] ) {
 							$state = WD_SEO_Index::process_batch();
 						}
 						return $state;
 					}
-					return WD_SEO_Index::start_rebuild( true );
+					return WD_SEO_Index::start_rebuild( WD_SEO_Index::DEFAULT_BATCH, true );
 				},
 				'permission_callback' => function () {
 					return current_user_can( 'manage_options' );
@@ -625,8 +636,18 @@ class WD_SEO_Abilities {
 				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => function ( $input = array() ) {
+					if ( ! WD_SEO_PageSpeed::is_enabled() ) {
+						return new WP_Error( 'wd_seo_speed_disabled', 'PageSpeed scores are disabled.' );
+					}
 					$input      = is_array( $input ) ? $input : array();
 					$url        = ! empty( $input['url'] ) ? esc_url_raw( (string) $input['url'] ) : '';
+					if ( '' !== $url ) {
+						$validated = WD_SEO_PageSpeed::validate_url( $url );
+						if ( is_wp_error( $validated ) ) {
+							return $validated;
+						}
+						$url = $validated;
+					}
 					$strategy   = ! empty( $input['strategy'] ) ? sanitize_key( (string) $input['strategy'] ) : 'both';
 					$strategies = 'both' === $strategy ? array( 'mobile', 'desktop' ) : array( WD_SEO_PageSpeed::sanitize_strategy( $strategy ) );
 					$strategies = array_values( array_filter( $strategies ) );

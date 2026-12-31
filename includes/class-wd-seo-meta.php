@@ -126,8 +126,10 @@ class WD_SEO_Meta {
 							'description' => $cfg['description'],
 						),
 					),
-					'auth_callback'     => function () {
-						return current_user_can( 'manage_categories' );
+					'auth_callback'     => function ( $allowed, $key, $object_id ) {
+						unset( $allowed, $key );
+						$object_id = absint( $object_id );
+						return $object_id ? current_user_can( 'edit_term', $object_id ) : current_user_can( 'manage_categories' );
 					},
 				)
 			);

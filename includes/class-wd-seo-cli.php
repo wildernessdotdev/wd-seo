@@ -109,10 +109,15 @@ class WD_SEO_CLI {
 	 * @return string[]
 	 */
 	private static function validate_llms_post_types( array $values ) {
-		$values = array_values( array_filter( $values, static function ( $v ) {
-			return '' !== $v;
-		} ) );
-		$clean = WD_SEO_Options::sanitize_llms_post_types( $values );
+		$values = array_values(
+			array_filter(
+				$values,
+				static function ( $v ) {
+					return '' !== $v;
+				}
+			)
+		);
+		$clean  = WD_SEO_Options::sanitize_llms_post_types( $values );
 		foreach ( $values as $v ) {
 			if ( ! is_string( $v ) || ! in_array( trim( $v ), $clean, true ) ) {
 				WP_CLI::error( 'Invalid llms post type: ' . ( is_scalar( $v ) ? (string) $v : wp_json_encode( $v ) ) . '. Available: ' . implode( ', ', array_keys( WD_SEO_Options::get_public_post_types( false ) ) ) );
@@ -410,6 +415,7 @@ class WD_SEO_CLI {
 	 * @param array<string, string> $assoc_args Flag args.
 	 */
 	public function sitemap( $args, $assoc_args ) {
+		unset( $assoc_args );
 		$action = isset( $args[0] ) ? $args[0] : 'status';
 
 		if ( 'status' === $action ) {
@@ -523,6 +529,7 @@ class WD_SEO_CLI {
 	 * @param array<string, string> $assoc_args Flag args.
 	 */
 	public function markdown( $args, $assoc_args ) {
+		unset( $assoc_args );
 		if ( count( $args ) < 2 || 'preview' !== $args[0] ) {
 			WP_CLI::error( 'Usage: wp wd-seo markdown preview <id_or_slug>' );
 		}
@@ -646,7 +653,6 @@ class WD_SEO_CLI {
 		}
 		WP_CLI::line( wp_json_encode( $results, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 	}
-
 }
 
 WP_CLI::add_command( 'wd-seo', 'WD_SEO_CLI' );

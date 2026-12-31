@@ -70,7 +70,7 @@ class WD_SEO_Admin {
 		$css_ver = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/admin.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		$js_ver  = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/admin.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		wp_enqueue_style( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.css', array(), $css_ver );
-		wp_enqueue_script( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.js', array(), $js_ver );
+		wp_enqueue_script( 'wd-seo-admin', WD_SEO_URL . 'assets/admin.js', array(), $js_ver, true );
 		wp_localize_script( 'wd-seo-admin', 'wdSeoTokens', self::token_script_data() );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -114,8 +114,15 @@ class WD_SEO_Admin {
 				'root'  => esc_url_raw( rest_url( 'wd-seo/v1/speed' ) ),
 				'nonce' => wp_create_nonce( 'wp_rest' ),
 				'i18n'  => array(
-					'running' => __( 'Running…', 'wd-seo' ),
-					'failed'  => __( 'The PageSpeed run could not be started.', 'wd-seo' ),
+					'running'        => __( 'Running…', 'wd-seo' ),
+					'runningMobile'  => __( 'Running Mobile PageSpeed check (may take up to 60s)…', 'wd-seo' ),
+					'runningDesktop' => __( 'Mobile done. Running Desktop PageSpeed check (may take up to 60s)…', 'wd-seo' ),
+					'reloading'      => __( 'Done. Updating results…', 'wd-seo' ),
+					'failed'         => __( 'The PageSpeed run failed.', 'wd-seo' ),
+					'networkError'   => __( 'Network error contacting WordPress REST API:', 'wd-seo' ),
+					'parseError'     => __( 'Unexpected non-JSON response from server (possible PHP error or proxy timeout)', 'wd-seo' ),
+					'authError'      => __( 'Session expired or permission denied (REST nonce/auth). Reload the page and try again.', 'wd-seo' ),
+					'routeError'     => __( 'PageSpeed REST endpoint not found (HTTP 404). Check permalinks and REST API.', 'wd-seo' ),
 				),
 			)
 		);
@@ -266,8 +273,8 @@ class WD_SEO_Admin {
 		} elseif ( 'audit' === $tab ) {
 			$updates['pagespeed_enabled']  = ! empty( $raw['pagespeed_enabled'] );
 			$updates['pagespeed_schedule'] = isset( $raw['pagespeed_schedule'] ) ? $raw['pagespeed_schedule'] : 'weekly';
-			$key   = isset( $_POST['wd_seo_pagespeed_key'] ) ? sanitize_text_field( wp_unslash( $_POST['wd_seo_pagespeed_key'] ) ) : '';
-			$clear = ! empty( $_POST['wd_seo_pagespeed_key_clear'] );
+			$key                           = isset( $_POST['wd_seo_pagespeed_key'] ) ? sanitize_text_field( wp_unslash( $_POST['wd_seo_pagespeed_key'] ) ) : '';
+			$clear                         = ! empty( $_POST['wd_seo_pagespeed_key_clear'] );
 			WD_SEO_PageSpeed::save_api_key( $key, $clear );
 		} elseif ( 'ai' === $tab ) {
 			$updates['llms_enabled']          = ! empty( $raw['llms_enabled'] );
@@ -767,8 +774,8 @@ class WD_SEO_Admin {
 			/* translators: 1: indexed count, 2: total count, 3: percent */
 			$status_text = sprintf( __( 'Indexed %1$s of %2$s (%3$d%%)', 'wd-seo' ), number_format_i18n( $indexed ), number_format_i18n( $total ), $pct );
 		} elseif ( 'complete' === $status && ! empty( $index['completed_at'] ) ) {
-			/* translators: 1: total posts, 2: total terms, 3: time ago */
 			$status_text = sprintf(
+				/* translators: 1: total posts, 2: total terms, 3: time ago */
 				__( 'Index up to date: %1$s posts and %2$s terms (built %3$s ago, updated automatically on edits).', 'wd-seo' ),
 				number_format_i18n( (int) $report['total_posts'] ),
 				number_format_i18n( (int) $report['total_terms'] ),
@@ -862,7 +869,7 @@ class WD_SEO_Admin {
 					<div class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked">
 						<label><input type="checkbox" name="wd_seo[pagespeed_enabled]" value="1" <?php checked( $enabled ); ?> /> <?php esc_html_e( 'Enable PageSpeed Insights scores', 'wd-seo' ); ?></label>
 					</div>
-					<p class="description"><?php esc_html_e( 'Optional. Off by default. When off, no scheduled checks run and no scores are shown.', 'wd-seo' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Optional. Off by default. When enabled, homepage URLs are sent to Google PageSpeed Insights API on schedule or when you click Run.', 'wd-seo' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -988,8 +995,13 @@ class WD_SEO_Admin {
 			<?php if ( is_array( $result ) && ! empty( $result['field'] ) && is_array( $result['field'] ) ) : ?>
 				<p class="wd-seo-speed-crux">
 					<?php
-					$bits = array();
-					foreach ( array( 'lcp' => 'LCP', 'inp' => 'INP', 'cls' => 'CLS' ) as $metric => $metric_label ) {
+					$bits          = array();
+					$metric_labels = array(
+						'lcp' => 'LCP',
+						'inp' => 'INP',
+						'cls' => 'CLS',
+					);
+					foreach ( $metric_labels as $metric => $metric_label ) {
 						if ( empty( $result['field'][ $metric ] ) || ! is_array( $result['field'][ $metric ] ) ) {
 							continue;
 						}
@@ -1059,10 +1071,10 @@ class WD_SEO_Admin {
 	 */
 	public static function render_post_meta_box( WP_Post $post ) {
 		wp_nonce_field( 'wd_seo_save_post_meta', 'wd_seo_post_nonce' );
-		$seo            = WD_SEO_Meta::get_post_seo( $post->ID );
-		$default_title  = WD_SEO_Meta::resolve_post_title( $post );
-		$default_desc   = WD_SEO_Meta::resolve_post_description( $post );
-		$permalink      = (string) get_permalink( $post );
+		$seo           = WD_SEO_Meta::get_post_seo( $post->ID );
+		$default_title = WD_SEO_Meta::resolve_post_title( $post );
+		$default_desc  = WD_SEO_Meta::resolve_post_description( $post );
+		$permalink     = (string) get_permalink( $post );
 		?>
 		<div class="wd-seo-metabox">
 			<div class="wd-seo-preview" data-default-title="<?php echo esc_attr( $default_title ); ?>" data-default-desc="<?php echo esc_attr( $default_desc ); ?>">
@@ -1156,6 +1168,7 @@ class WD_SEO_Admin {
 	 * @param string  $taxonomy Taxonomy slug.
 	 */
 	public static function render_term_fields( WP_Term $term, $taxonomy ) {
+		unset( $taxonomy );
 		wp_nonce_field( 'wd_seo_save_term_meta', 'wd_seo_term_nonce' );
 		$seo = WD_SEO_Meta::get_term_seo( $term->term_id );
 		?>
@@ -1202,7 +1215,7 @@ class WD_SEO_Admin {
 		if ( ! isset( $_POST['wd_seo_term_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['wd_seo_term_nonce'] ) ), 'wd_seo_save_term_meta' ) ) {
 			return;
 		}
-		if ( ! current_user_can( 'manage_categories' ) ) {
+		if ( ! current_user_can( 'edit_term', $term_id ) ) {
 			return;
 		}
 

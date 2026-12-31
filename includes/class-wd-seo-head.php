@@ -290,18 +290,16 @@ class WD_SEO_Head {
 			$term instanceof WP_Term ? $term : null
 		);
 
-		echo "
-<!-- WD SEO " . esc_html( WD_SEO_VERSION ) . " -->
-";
+		echo '
+<!-- WD SEO ' . esc_html( WD_SEO_VERSION ) . ' -->
+';
 
 		if ( '' !== $canonical ) {
-			echo '<link rel="canonical" href="' . esc_url( $canonical ) . '" />' . "
-";
+			echo '<link rel="canonical" href="' . esc_url( $canonical ) . '" />' . "\n";
 		}
 
 		if ( '' !== $description ) {
-			echo '<meta name="description" content="' . esc_attr( $description ) . '" />' . "
-";
+			echo '<meta name="description" content="' . esc_attr( $description ) . '" />' . "\n";
 		}
 
 		// Open Graph.
@@ -331,40 +329,29 @@ class WD_SEO_Head {
 
 			$og_type = ( $post instanceof WP_Post && 'post' === $post->post_type ) ? 'article' : 'website';
 
-			echo '<meta property="og:type" content="' . esc_attr( $og_type ) . '" />' . "
-";
-			echo '<meta property="og:locale" content="' . esc_attr( get_locale() ) . '" />' . "
-";
-			echo '<meta property="og:site_name" content="' . esc_attr( get_bloginfo( 'name' ) ) . '" />' . "
-";
+			echo '<meta property="og:type" content="' . esc_attr( $og_type ) . '" />' . "\n";
+			echo '<meta property="og:locale" content="' . esc_attr( get_locale() ) . '" />' . "\n";
+			echo '<meta property="og:site_name" content="' . esc_attr( get_bloginfo( 'name' ) ) . '" />' . "\n";
 
 			if ( '' !== $og_title ) {
-				echo '<meta property="og:title" content="' . esc_attr( $og_title ) . '" />' . "
-";
+				echo '<meta property="og:title" content="' . esc_attr( $og_title ) . '" />' . "\n";
 			}
 			if ( '' !== $og_desc ) {
-				echo '<meta property="og:description" content="' . esc_attr( $og_desc ) . '" />' . "
-";
+				echo '<meta property="og:description" content="' . esc_attr( $og_desc ) . '" />' . "\n";
 			}
 			if ( '' !== $canonical ) {
-				echo '<meta property="og:url" content="' . esc_url( $canonical ) . '" />' . "
-";
+				echo '<meta property="og:url" content="' . esc_url( $canonical ) . '" />' . "\n";
 			}
 			if ( '' !== $image['url'] ) {
-				echo '<meta property="og:image" content="' . esc_url( $image['url'] ) . '" />' . "
-";
+				echo '<meta property="og:image" content="' . esc_url( $image['url'] ) . '" />' . "\n";
 				if ( $image['width'] > 0 && $image['height'] > 0 ) {
-					echo '<meta property="og:image:width" content="' . esc_attr( (string) $image['width'] ) . '" />' . "
-";
-					echo '<meta property="og:image:height" content="' . esc_attr( (string) $image['height'] ) . '" />' . "
-";
+					echo '<meta property="og:image:width" content="' . esc_attr( (string) $image['width'] ) . '" />' . "\n";
+					echo '<meta property="og:image:height" content="' . esc_attr( (string) $image['height'] ) . '" />' . "\n";
 				}
 			}
 			if ( 'article' === $og_type && $post instanceof WP_Post ) {
-				echo '<meta property="article:published_time" content="' . esc_attr( get_post_time( 'c', true, $post ) ) . '" />' . "
-";
-				echo '<meta property="article:modified_time" content="' . esc_attr( get_post_modified_time( 'c', true, $post ) ) . '" />' . "
-";
+				echo '<meta property="article:published_time" content="' . esc_attr( get_post_time( 'c', true, $post ) ) . '" />' . "\n";
+				echo '<meta property="article:modified_time" content="' . esc_attr( get_post_modified_time( 'c', true, $post ) ) . '" />' . "\n";
 			}
 		}
 
@@ -373,24 +360,19 @@ class WD_SEO_Head {
 			$tw_card = (string) WD_SEO_Options::get( 'twitter_card', 'summary_large_image' );
 			$tw_site = trim( (string) WD_SEO_Options::get( 'twitter_site', '' ) );
 
-			echo '<meta name="twitter:card" content="' . esc_attr( $tw_card ) . '" />' . "
-";
+			echo '<meta name="twitter:card" content="' . esc_attr( $tw_card ) . '" />' . "\n";
 			if ( '' !== $tw_site ) {
 				$handle = '@' . ltrim( $tw_site, '@' );
-				echo '<meta name="twitter:site" content="' . esc_attr( $handle ) . '" />' . "
-";
+				echo '<meta name="twitter:site" content="' . esc_attr( $handle ) . '" />' . "\n";
 			}
 			if ( '' !== $title ) {
-				echo '<meta name="twitter:title" content="' . esc_attr( $title ) . '" />' . "
-";
+				echo '<meta name="twitter:title" content="' . esc_attr( $title ) . '" />' . "\n";
 			}
 			if ( '' !== $description ) {
-				echo '<meta name="twitter:description" content="' . esc_attr( $description ) . '" />' . "
-";
+				echo '<meta name="twitter:description" content="' . esc_attr( $description ) . '" />' . "\n";
 			}
 			if ( '' !== $image['url'] ) {
-				echo '<meta name="twitter:image" content="' . esc_url( $image['url'] ) . '" />' . "
-";
+				echo '<meta name="twitter:image" content="' . esc_url( $image['url'] ) . '" />' . "\n";
 			}
 		}
 
@@ -402,22 +384,22 @@ class WD_SEO_Head {
 					'@context' => 'https://schema.org',
 					'@graph'   => $graph,
 				);
-				echo '<script type="application/ld+json">' . wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "</script>
-";
+				echo '<script type="application/ld+json">' . wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP ) . '</script>
+';
 			}
 		}
 
-		echo "<!-- / WD SEO -->
-";
+		echo '<!-- / WD SEO -->
+';
 	}
 
 	/**
 	 * Build the lean JSON-LD @graph array.
 	 *
-	 * @param string                                  $title       Effective title.
-	 * @param string                                  $description Effective description.
-	 * @param string                                  $canonical   Canonical URL.
-	 * @param array{url:string,width:int,height:int}  $image       Social/primary image.
+	 * @param string                                 $title       Effective title.
+	 * @param string                                 $description Effective description.
+	 * @param string                                 $canonical   Canonical URL.
+	 * @param array{url:string,width:int,height:int} $image       Social/primary image.
 	 * @return array<int, array<string, mixed>>
 	 */
 	public static function build_schema_graph( $title, $description, $canonical, array $image ) {

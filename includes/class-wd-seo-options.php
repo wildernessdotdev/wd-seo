@@ -37,40 +37,40 @@ class WD_SEO_Options {
 	public static function defaults() {
 		return array(
 			// General / Titles.
-			'title_separator'       => 'hyphen',
-			'home_title'            => '',
-			'home_description'      => '',
-			'post_type_templates'   => array(
+			'title_separator'            => 'hyphen',
+			'home_title'                 => '',
+			'home_description'           => '',
+			'post_type_templates'        => array(
 				'post' => '%%title%% %%sep%% %%sitename%%',
 				'page' => '%%title%% %%sep%% %%sitename%%',
 			),
-			'taxonomy_templates'    => array(
+			'taxonomy_templates'         => array(
 				'category' => '%%term%% %%sep%% %%sitename%%',
 				'post_tag' => '%%term%% %%sep%% %%sitename%%',
 			),
-			'noindex_post_types'    => array( 'attachment' ),
-			'noindex_taxonomies'    => array( 'post_format' ),
-			'noindex_search'        => true,
-			'noindex_author'        => false,
-			'noindex_date'          => false,
+			'noindex_post_types'         => array( 'attachment' ),
+			'noindex_taxonomies'         => array( 'post_format' ),
+			'noindex_search'             => true,
+			'noindex_author'             => false,
+			'noindex_date'               => false,
 
 			// Social & Schema.
-			'og_enabled'            => true,
-			'twitter_enabled'       => true,
-			'twitter_card'          => 'summary_large_image',
-			'twitter_site'          => '',
-			'default_social_image'  => '',
-			'schema_enabled'        => true,
-			'schema_type'           => 'Organization',
-			'schema_name'           => '',
-			'schema_url'            => '',
-			'schema_logo'           => '',
-			'schema_description'    => '',
-			'schema_same_as'        => '',
+			'og_enabled'                 => true,
+			'twitter_enabled'            => true,
+			'twitter_card'               => 'summary_large_image',
+			'twitter_site'               => '',
+			'default_social_image'       => '',
+			'schema_enabled'             => true,
+			'schema_type'                => 'Organization',
+			'schema_name'                => '',
+			'schema_url'                 => '',
+			'schema_logo'                => '',
+			'schema_description'         => '',
+			'schema_same_as'             => '',
 
 			// Sitemaps.
-			'sitemap_enabled'           => true,
-			'sitemap_index_alias'       => true,
+			'sitemap_enabled'            => true,
+			'sitemap_index_alias'        => true,
 			'sitemap_exclude_post_types' => array( 'attachment' ),
 			'sitemap_exclude_taxonomies' => array( 'post_format' ),
 			'sitemap_exclude_posts'      => array(),
@@ -78,25 +78,25 @@ class WD_SEO_Options {
 			'sitemap_exclude_users'      => true,
 
 			// AI & llms.txt.
-			'llms_enabled'          => true,
-			'llms_full_enabled'     => true,
-			'markdown_enabled'      => true,
-			'markdown_post_types'   => array( 'post', 'page' ),
-			'llms_post_types'       => array( 'post', 'page' ),
-			'llms_cache_enabled'    => false,
-			'llms_max_items'        => 500,
-			'llms_full_max_items'   => 50,
-			'llms_blockquote'       => '',
-			'llms_intro'            => '',
-			'llms_featured_heading' => '',
-			'llms_featured_items'   => '',
-			'llms_category_groups'  => '',
-			'llms_optional_links'   => '',
-			'llms_sitemap_path'     => '/sitemap_index.xml',
+			'llms_enabled'               => true,
+			'llms_full_enabled'          => true,
+			'markdown_enabled'           => true,
+			'markdown_post_types'        => array( 'post', 'page' ),
+			'llms_post_types'            => array( 'post', 'page' ),
+			'llms_cache_enabled'         => false,
+			'llms_max_items'             => 500,
+			'llms_full_max_items'        => 50,
+			'llms_blockquote'            => '',
+			'llms_intro'                 => '',
+			'llms_featured_heading'      => '',
+			'llms_featured_items'        => '',
+			'llms_category_groups'       => '',
+			'llms_optional_links'        => '',
+			'llms_sitemap_path'          => '/sitemap_index.xml',
 
 			// Optional PageSpeed Insights.
-			'pagespeed_enabled'     => false,
-			'pagespeed_schedule'    => 'weekly',
+			'pagespeed_enabled'          => false,
+			'pagespeed_schedule'         => 'weekly',
 		);
 	}
 
@@ -116,16 +116,16 @@ class WD_SEO_Options {
 	/**
 	 * Get a single option value.
 	 *
-	 * @param string $key     Option key.
-	 * @param mixed  $default Fallback value.
+	 * @param string $key      Option key.
+	 * @param mixed  $fallback Fallback value.
 	 * @return mixed
 	 */
-	public static function get( $key, $default = null ) {
+	public static function get( $key, $fallback = null ) {
 		$all = self::get_all();
 		if ( array_key_exists( $key, $all ) ) {
 			return $all[ $key ];
 		}
-		return $default;
+		return $fallback;
 	}
 
 	/**
@@ -238,8 +238,8 @@ class WD_SEO_Options {
 		$defaults = self::defaults();
 		$out      = array();
 
-		$seps = self::separators();
-		$sep  = isset( $input['title_separator'] ) ? sanitize_key( $input['title_separator'] ) : $defaults['title_separator'];
+		$seps                   = self::separators();
+		$sep                    = isset( $input['title_separator'] ) ? sanitize_key( $input['title_separator'] ) : $defaults['title_separator'];
 		$out['title_separator'] = isset( $seps[ $sep ] ) ? $sep : 'hyphen';
 
 		$out['home_title']       = isset( $input['home_title'] ) ? sanitize_text_field( $input['home_title'] ) : '';
@@ -269,7 +269,7 @@ class WD_SEO_Options {
 			'markdown_post_types',
 		);
 		foreach ( $slug_arrays as $key ) {
-			$vals = isset( $input[ $key ] ) && is_array( $input[ $key ] ) ? $input[ $key ] : array();
+			$vals        = isset( $input[ $key ] ) && is_array( $input[ $key ] ) ? $input[ $key ] : array();
 			$out[ $key ] = array_values( array_unique( array_filter( array_map( 'sanitize_key', $vals ) ) ) );
 		}
 
@@ -307,13 +307,13 @@ class WD_SEO_Options {
 		}
 
 		// Social & Schema strings.
-		$card = isset( $input['twitter_card'] ) ? sanitize_key( $input['twitter_card'] ) : 'summary_large_image';
+		$card                = isset( $input['twitter_card'] ) ? sanitize_key( $input['twitter_card'] ) : 'summary_large_image';
 		$out['twitter_card'] = in_array( $card, array( 'summary', 'summary_large_image' ), true ) ? $card : 'summary_large_image';
 
 		$out['twitter_site']         = isset( $input['twitter_site'] ) ? sanitize_text_field( $input['twitter_site'] ) : '';
 		$out['default_social_image'] = isset( $input['default_social_image'] ) ? esc_url_raw( $input['default_social_image'] ) : '';
 
-		$schema_type = isset( $input['schema_type'] ) ? sanitize_text_field( $input['schema_type'] ) : 'Organization';
+		$schema_type        = isset( $input['schema_type'] ) ? sanitize_text_field( $input['schema_type'] ) : 'Organization';
 		$out['schema_type'] = in_array( $schema_type, array( 'Organization', 'Person' ), true ) ? $schema_type : 'Organization';
 
 		$out['schema_name']        = isset( $input['schema_name'] ) ? sanitize_text_field( $input['schema_name'] ) : '';

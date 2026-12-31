@@ -7,17 +7,19 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Dynamic table name and IN (...) placeholder lists are safely constructed and passed to $wpdb->prepare().
+
 /**
  * Maintains {prefix}wd_seo_index for instant audit summaries and O(log N) duplicate detection.
  */
 class WD_SEO_Index {
 
-	const DB_VERSION      = '1';
-	const DB_VER_OPTION   = 'wd_seo_db_version';
-	const STATE_OPTION    = 'wd_seo_index_state';
-	const BATCH_HOOK      = 'wd_seo_index_batch';
-	const DEFAULT_BATCH   = 150;
-	const CRON_SPACING    = 5;
+	const DB_VERSION    = '1';
+	const DB_VER_OPTION = 'wd_seo_db_version';
+	const STATE_OPTION  = 'wd_seo_index_state';
+	const BATCH_HOOK    = 'wd_seo_index_batch';
+	const DEFAULT_BATCH = 150;
+	const CRON_SPACING  = 5;
 
 	/**
 	 * Register table setup, incremental sync hooks, cron batch worker, and REST routes.
@@ -713,7 +715,7 @@ class WD_SEO_Index {
 					),
 					ARRAY_A
 				);
-				$m_ids = array_map( 'intval', wp_list_pluck( $members, 'object_id' ) );
+				$m_ids   = array_map( 'intval', wp_list_pluck( $members, 'object_id' ) );
 				if ( ! empty( $m_ids ) ) {
 					_prime_post_caches( $m_ids, false, false );
 				}
@@ -781,7 +783,7 @@ class WD_SEO_Index {
 					),
 					ARRAY_A
 				);
-				$m_ids = array_map( 'intval', wp_list_pluck( $members, 'object_id' ) );
+				$m_ids   = array_map( 'intval', wp_list_pluck( $members, 'object_id' ) );
 				if ( ! empty( $m_ids ) ) {
 					_prime_post_caches( $m_ids, false, false );
 				}
@@ -982,3 +984,4 @@ class WD_SEO_Index {
 		return rest_ensure_response( self::get_state() );
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
