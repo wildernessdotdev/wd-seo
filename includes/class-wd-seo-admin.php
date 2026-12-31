@@ -1190,7 +1190,7 @@ class WD_SEO_Admin {
 		$report = 'https://pagespeed.web.dev/analysis?url=' . rawurlencode( $url );
 		?>
 		<p class="wd-seo-speed-link-row">
-			<a href="<?php echo esc_url( $report ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check PageSpeed', 'wd-seo' ); ?></a>
+			<a class="button button-secondary button-small" href="<?php echo esc_url( $report ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check PageSpeed', 'wd-seo' ); ?></a>
 		</p>
 		<?php
 	}
@@ -1230,33 +1230,89 @@ class WD_SEO_Admin {
 				<div class="wd-seo-preview-desc"><?php echo esc_html( $default_desc ); ?></div>
 			</div>
 
-			<div class="wd-seo-field">
-				<label for="wd_seo_title"><?php esc_html_e( 'SEO Title', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></label>
-				<input type="text" id="wd_seo_title" name="wd_seo_meta[title]" class="large-text" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" placeholder="<?php echo esc_attr( $default_title ); ?>" data-wd-seo-count="60" data-wd-seo-preview="title"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), __( 'SEO Title', 'wd-seo' ), array( 'title' => WD_SEO_Meta::clean_post_title( $post ) ), $default_title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
-			</div>
-
-			<div class="wd-seo-field">
-				<label for="wd_seo_description"><?php esc_html_e( 'Meta Description', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></label>
-				<textarea id="wd_seo_description" name="wd_seo_meta[description]" class="large-text" rows="2" placeholder="<?php echo esc_attr( $default_desc ); ?>" data-wd-seo-count="160" data-wd-seo-preview="desc"><?php echo esc_textarea( (string) $seo['description'] ); ?></textarea>
-			</div>
-
-			<div class="wd-seo-field">
-				<label for="wd_seo_canonical"><?php esc_html_e( 'Canonical URL', 'wd-seo' ); ?></label>
-				<input type="url" id="wd_seo_canonical" name="wd_seo_meta[canonical]" class="large-text" value="<?php echo esc_url( (string) $seo['canonical'] ); ?>" placeholder="<?php echo esc_attr( $permalink ); ?>" />
-			</div>
-
-			<div class="wd-seo-field wd-seo-checks">
-				<label><input type="checkbox" name="wd_seo_meta[noindex]" value="1" <?php checked( $seo['noindex'] ); ?> /> <?php esc_html_e( 'Noindex', 'wd-seo' ); ?></label>
-				<label><input type="checkbox" name="wd_seo_meta[nofollow]" value="1" <?php checked( $seo['nofollow'] ); ?> /> <?php esc_html_e( 'Nofollow', 'wd-seo' ); ?></label>
-				<label><input type="checkbox" name="wd_seo_meta[sitemap_exclude]" value="1" <?php checked( $seo['sitemap_exclude'] ); ?> /> <?php esc_html_e( 'Exclude from Sitemap', 'wd-seo' ); ?></label>
-			</div>
-
 			<?php if ( WD_SEO_PageSpeed::is_enabled() ) : ?>
 				<?php self::render_pagespeed_metabox( $post ); ?>
 			<?php endif; ?>
 
+			<div class="wd-seo-field">
+				<label for="wd_seo_title"><?php esc_html_e( 'SEO Title', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></label>
+				<input type="text" id="wd_seo_title" aria-describedby="wd-seo-title-help" name="wd_seo_meta[title]" class="large-text" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" placeholder="<?php echo esc_attr( $default_title ); ?>" data-wd-seo-count="60" data-wd-seo-preview="title"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), __( 'SEO Title', 'wd-seo' ), array( 'title' => WD_SEO_Meta::clean_post_title( $post ) ), $default_title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
+				<p class="description" id="wd-seo-title-help">
+					<?php
+					self::render_ai_help(
+						/* translators: Link text replaces %s. */
+						__( 'Title for this page in search results. Leave blank to use the default title template. See %s.', 'wd-seo' ),
+						array(
+							array( 'https://developers.google.com/search/docs/appearance/title-link', __( 'Google title links', 'wd-seo' ) ),
+						)
+					);
+					?>
+				</p>
+			</div>
+
+			<div class="wd-seo-field">
+				<label for="wd_seo_description"><?php esc_html_e( 'Meta Description', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></label>
+				<textarea id="wd_seo_description" aria-describedby="wd-seo-description-help" name="wd_seo_meta[description]" class="large-text" rows="2" placeholder="<?php echo esc_attr( $default_desc ); ?>" data-wd-seo-count="160" data-wd-seo-preview="desc"><?php echo esc_textarea( (string) $seo['description'] ); ?></textarea>
+				<p class="description" id="wd-seo-description-help">
+					<?php
+					self::render_ai_help(
+						/* translators: Link text replaces %s. */
+						__( 'Short summary search engines may show below the title in search results. Leave blank to use the default description. See %s.', 'wd-seo' ),
+						array(
+							array( 'https://developers.google.com/search/docs/appearance/snippet', __( 'Google snippets', 'wd-seo' ) ),
+						)
+					);
+					?>
+				</p>
+			</div>
+
+			<div class="wd-seo-field">
+				<label for="wd_seo_canonical"><?php esc_html_e( 'Canonical URL', 'wd-seo' ); ?></label>
+				<input type="url" id="wd_seo_canonical" aria-describedby="wd-seo-canonical-help" name="wd_seo_meta[canonical]" class="large-text" value="<?php echo esc_url( (string) $seo['canonical'] ); ?>" placeholder="<?php echo esc_attr( $permalink ); ?>" />
+				<p class="description" id="wd-seo-canonical-help">
+					<?php
+					self::render_ai_help(
+						/* translators: Link text replaces %s. */
+						__( 'The main address search engines should use for this content. Leave blank to use this page\'s own URL; set it only when the content lives somewhere else first. See %s.', 'wd-seo' ),
+						array(
+							array( 'https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls', __( 'Google canonical URLs', 'wd-seo' ) ),
+						)
+					);
+					?>
+				</p>
+			</div>
+
+			<div class="wd-seo-field wd-seo-checks" role="group" aria-label="<?php esc_attr_e( 'Robots & Sitemap', 'wd-seo' ); ?>" aria-describedby="wd-seo-robots-help">
+				<label><input type="checkbox" name="wd_seo_meta[noindex]" value="1" <?php checked( $seo['noindex'] ); ?> /> <?php esc_html_e( 'Noindex', 'wd-seo' ); ?></label>
+				<label><input type="checkbox" name="wd_seo_meta[nofollow]" value="1" <?php checked( $seo['nofollow'] ); ?> /> <?php esc_html_e( 'Nofollow', 'wd-seo' ); ?></label>
+				<label><input type="checkbox" name="wd_seo_meta[sitemap_exclude]" value="1" <?php checked( $seo['sitemap_exclude'] ); ?> /> <?php esc_html_e( 'Exclude from Sitemap', 'wd-seo' ); ?></label>
+				<p class="description" id="wd-seo-robots-help">
+					<?php
+					self::render_ai_help(
+						/* translators: 1: Link to Google robots meta tags, 2: Link to Google sitemaps. */
+						__( 'Noindex asks search engines not to show this page; Nofollow asks them not to follow its links. Exclude from Sitemap removes it from the XML sitemap. See %1$s and %2$s.', 'wd-seo' ),
+						array(
+							array( 'https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag', __( 'Google robots meta tags', 'wd-seo' ) ),
+							array( 'https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview', __( 'Google sitemaps', 'wd-seo' ) ),
+						)
+					);
+					?>
+				</p>
+			</div>
+
 			<details class="wd-seo-social-details">
 				<summary><?php esc_html_e( 'Social Overrides (Open Graph)', 'wd-seo' ); ?></summary>
+				<p class="description" id="wd-seo-social-help">
+					<?php
+					self::render_ai_help(
+						/* translators: Link text replaces %s. */
+						__( 'These fields control how the post looks when shared on Facebook, X, LinkedIn, Slack, and similar apps using the %s. Blank fields fall back to the SEO title, description, and featured image; fill them in only if you want a different share preview.', 'wd-seo' ),
+						array(
+							array( 'https://ogp.me/', __( 'Open Graph protocol', 'wd-seo' ) ),
+						)
+					);
+					?>
+				</p>
 				<div class="wd-seo-field">
 					<label for="wd_seo_og_title"><?php esc_html_e( 'Social Title', 'wd-seo' ); ?></label>
 					<input type="text" id="wd_seo_og_title" name="wd_seo_meta[og_title]" class="large-text" value="<?php echo esc_attr( (string) $seo['og_title'] ); ?>" />
@@ -1325,29 +1381,76 @@ class WD_SEO_Admin {
 		<tr class="form-field">
 			<th scope="row"><label for="wd_seo_term_title"><?php esc_html_e( 'SEO Title', 'wd-seo' ); ?></label></th>
 			<td>
-				<input type="text" id="wd_seo_term_title" name="wd_seo_term[title]" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" data-wd-seo-count="60"<?php echo self::token_attrs( array( 'term', 'sep', 'sitename', 'tagline' ), __( 'SEO Title', 'wd-seo' ), array( 'term' => html_entity_decode( wp_strip_all_tags( $term->name ), ENT_QUOTES, 'UTF-8' ) ), WD_SEO_Meta::resolve_term_title( $term ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
-				<p class="description wd-seo-token-help"><?php esc_html_e( 'Optional override for this term archive. Tokens: %%term%%, %%sitename%%, %%tagline%%, %%sep%%.', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></p>
+				<input type="text" id="wd_seo_term_title" aria-describedby="wd-seo-term-title-help" name="wd_seo_term[title]" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" data-wd-seo-count="60"<?php echo self::token_attrs( array( 'term', 'sep', 'sitename', 'tagline' ), __( 'SEO Title', 'wd-seo' ), array( 'term' => html_entity_decode( wp_strip_all_tags( $term->name ), ENT_QUOTES, 'UTF-8' ) ), WD_SEO_Meta::resolve_term_title( $term ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
+				<p class="description wd-seo-token-help" id="wd-seo-term-title-help">
+					<?php
+					self::render_ai_help(
+						/* translators: Link text replaces %s. */
+						__( 'Optional override for this term archive. Tokens: %%%%term%%%%, %%%%sitename%%%%, %%%%tagline%%%%, %%%%sep%%%%. See %s.', 'wd-seo' ),
+						array(
+							array( 'https://developers.google.com/search/docs/appearance/title-link', __( 'Google title links', 'wd-seo' ) ),
+						)
+					);
+					?>
+					<span class="wd-seo-counter"></span>
+				</p>
 			</td>
 		</tr>
 		<tr class="form-field">
 			<th scope="row"><label for="wd_seo_term_description"><?php esc_html_e( 'Meta Description', 'wd-seo' ); ?></label></th>
 			<td>
-				<textarea id="wd_seo_term_description" name="wd_seo_term[description]" rows="3" data-wd-seo-count="160"><?php echo esc_textarea( (string) $seo['description'] ); ?></textarea>
-				<p class="description"><span class="wd-seo-counter"></span></p>
+				<textarea id="wd_seo_term_description" aria-describedby="wd-seo-term-description-help" name="wd_seo_term[description]" rows="3" data-wd-seo-count="160"><?php echo esc_textarea( (string) $seo['description'] ); ?></textarea>
+				<p class="description" id="wd-seo-term-description-help">
+					<?php
+					self::render_ai_help(
+						/* translators: Link text replaces %s. */
+						__( 'Short summary search engines may show for this term archive. Leave blank to use the default description. See %s.', 'wd-seo' ),
+						array(
+							array( 'https://developers.google.com/search/docs/appearance/snippet', __( 'Google snippets', 'wd-seo' ) ),
+						)
+					);
+					?>
+					<span class="wd-seo-counter"></span>
+				</p>
 			</td>
 		</tr>
 		<tr class="form-field">
 			<th scope="row"><label for="wd_seo_term_canonical"><?php esc_html_e( 'Canonical URL', 'wd-seo' ); ?></label></th>
-			<td><input type="url" id="wd_seo_term_canonical" name="wd_seo_term[canonical]" value="<?php echo esc_url( (string) $seo['canonical'] ); ?>" /></td>
+			<td>
+				<input type="url" id="wd_seo_term_canonical" aria-describedby="wd-seo-term-canonical-help" name="wd_seo_term[canonical]" value="<?php echo esc_url( (string) $seo['canonical'] ); ?>" />
+				<p class="description" id="wd-seo-term-canonical-help">
+					<?php
+					self::render_ai_help(
+						/* translators: Link text replaces %s. */
+						__( 'The main address search engines should use for this content. Leave blank to use this page\'s own URL; set it only when the content lives somewhere else first. See %s.', 'wd-seo' ),
+						array(
+							array( 'https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls', __( 'Google canonical URLs', 'wd-seo' ) ),
+						)
+					);
+					?>
+				</p>
+			</td>
 		</tr>
 		<tr class="form-field">
 			<th scope="row"><?php esc_html_e( 'Robots & Sitemap', 'wd-seo' ); ?></th>
 			<td>
-				<div class="wd-seo-checkbox-group">
+				<div class="wd-seo-checkbox-group" role="group" aria-label="<?php esc_attr_e( 'Robots & Sitemap', 'wd-seo' ); ?>" aria-describedby="wd-seo-term-robots-help">
 					<label class="wd-seo-check"><input type="checkbox" name="wd_seo_term[noindex]" value="1" <?php checked( $seo['noindex'] ); ?> /> <?php esc_html_e( 'Noindex', 'wd-seo' ); ?></label>
 					<label class="wd-seo-check"><input type="checkbox" name="wd_seo_term[nofollow]" value="1" <?php checked( $seo['nofollow'] ); ?> /> <?php esc_html_e( 'Nofollow', 'wd-seo' ); ?></label>
 					<label class="wd-seo-check"><input type="checkbox" name="wd_seo_term[sitemap_exclude]" value="1" <?php checked( $seo['sitemap_exclude'] ); ?> /> <?php esc_html_e( 'Exclude from Sitemap', 'wd-seo' ); ?></label>
 				</div>
+				<p class="description" id="wd-seo-term-robots-help">
+					<?php
+					self::render_ai_help(
+						/* translators: 1: Link to Google robots meta tags, 2: Link to Google sitemaps. */
+						__( 'Noindex asks search engines not to show this page; Nofollow asks them not to follow its links. Exclude from Sitemap removes it from the XML sitemap. See %1$s and %2$s.', 'wd-seo' ),
+						array(
+							array( 'https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag', __( 'Google robots meta tags', 'wd-seo' ) ),
+							array( 'https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview', __( 'Google sitemaps', 'wd-seo' ) ),
+						)
+					);
+					?>
+				</p>
 			</td>
 		</tr>
 		<?php

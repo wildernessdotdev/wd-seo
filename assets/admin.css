@@ -522,3 +522,42 @@
 	padding: 0;
 	text-decoration: underline;
 }
+
+/* Post and term SEO field help. */
+.wd-seo-metabox .wd-seo-social-details > .description {
+	margin: 0 0 12px;
+}
+
+.wd-seo-metabox .wd-seo-field .description {
+	margin: 4px 0 0;
+}
+
+#edittag .form-field .description[id^="wd-seo-term-"] {
+	margin-top: 4px;
+}
+
+.wd-seo-metabox .wd-seo-speed-link-row {
+	margin: 0 0 12px;
+}
+
+.wd-seo-metabox .wd-seo-speed-link-row .button {
+	min-height: 0;
+	padding: 1px 8px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	color: #2c3338;
+	text-decoration: none;
+	box-shadow: none;
+}
+
+.wd-seo-metabox .wd-seo-speed-link-row .button:hover,
+.wd-seo-metabox .wd-seo-speed-link-row .button:focus {
+	background: #f6f7f7;
+	border-color: #8c8f94;
+	color: #1d2327;
+}
+
+.wd-seo-metabox .wd-seo-speed-link-row .button:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}

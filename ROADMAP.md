@@ -16,6 +16,7 @@ Lean, standard, agent-friendly WordPress SEO plugin by wilderness.dev (`wd-seo`)
 - Breadcrumb block or shortcode backed by the same BreadcrumbList logic.
 
 ## Done
+- **v0.5.4**: Help notes for post and term SEO fields; moved and restyled the Check PageSpeed button.
 - **v0.5.3**: Replaced the personal name in both README screenshots with wilderness.dev.
 - **v0.5.2**: AI & llms.txt help notes and Fill from site suggestions.
 - **v0.5.0**: Fixed PageSpeed manual runs (direct sequential REST execution + structured WP_DEBUG logging + clear error classification), full security hardening pass, WPCS/Plugin Check compliance, uninstall meta cleanup, and public release prep (LICENSE, README.md, CHANGELOG.md, screenshots).

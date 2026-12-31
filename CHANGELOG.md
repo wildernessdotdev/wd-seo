@@ -2,6 +2,13 @@
 
 All notable changes to WD SEO are documented in this file.
 
+## [0.5.4] - 2026-12-31
+### Added
+- Help notes with links to official documentation in the post SEO meta box and term SEO fields.
+
+### Changed
+- Moved the Check PageSpeed link below the search preview, above SEO Title, and styled it as a small secondary button.
+
 ## [0.5.3] - 2026-12-31
 ### Changed
 - Replaced the personal name in both README screenshots with wilderness.dev and bumped the plugin version.
