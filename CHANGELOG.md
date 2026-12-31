@@ -2,6 +2,10 @@
 
 All notable changes to WD SEO are documented in this file.
 
+## [0.5.3] - 2026-12-31
+### Changed
+- Replaced the personal name in both README screenshots with wilderness.dev and bumped the plugin version.
+
 ## [0.5.2] - 2026-12-31
 ### Added
 - **AI & llms.txt help**: Added short help notes with links to the official llms.txt specification and Google Search Central.

@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.5.2
+Stable tag: 0.5.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ If you explicitly enable **Enable PageSpeed Insights scores** under **Settings >
 * `wd_seo_admin_bar_enabled` — Filter front-end admin bar SEO menu visibility.
 
 == Changelog ==
+
+= 0.5.3 =
+* Replaced the personal name in both README screenshots with wilderness.dev.
 
 = 0.5.2 =
 * Added help notes with links to official documentation to the AI & llms.txt settings tab.
