@@ -150,14 +150,24 @@
 			palette.appendChild(btn);
 		});
 
-		var preview = document.createElement('p');
-		preview.className = 'wd-seo-token-preview';
-		preview.setAttribute('aria-live', 'polite');
+		var preview = null;
+		var metabox = input.closest('.wd-seo-metabox');
+		// The search preview at the top of the meta box already shows the rendered title.
+		if (!(metabox && metabox.querySelector('.wd-seo-preview'))) {
+			preview = document.createElement('p');
+			preview.className = 'wd-seo-token-preview';
+			preview.setAttribute('aria-live', 'polite');
+		}
 
 		input.parentNode.insertBefore(wrap, input);
 		wrap.appendChild(editor);
 		wrap.appendChild(palette);
-		wrap.appendChild(preview);
+		if (preview) {
+			wrap.appendChild(preview);
+		}
+		if (input.hasAttribute('aria-describedby')) {
+			editor.setAttribute('aria-describedby', input.getAttribute('aria-describedby'));
+		}
 
 		// Keep the original input as the submitted value, hidden from view and tab order.
 		input.classList.add('wd-seo-token-source');
@@ -241,6 +251,9 @@
 	};
 
 	TokenField.prototype.updatePreviewLine = function (value) {
+		if (!this.preview) {
+			return;
+		}
 		var rendered = renderTemplate(normalizeTemplate(value), this.sample);
 		this.preview.textContent = '';
 		var label = document.createElement('span');

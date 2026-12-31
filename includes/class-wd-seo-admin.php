@@ -1236,7 +1236,7 @@ class WD_SEO_Admin {
 
 			<div class="wd-seo-field">
 				<label for="wd_seo_title"><?php esc_html_e( 'SEO Title', 'wd-seo' ); ?> <span class="wd-seo-counter"></span></label>
-				<input type="text" id="wd_seo_title" aria-describedby="wd-seo-title-help" name="wd_seo_meta[title]" class="large-text" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" placeholder="<?php echo esc_attr( $default_title ); ?>" data-wd-seo-count="60" data-wd-seo-preview="title"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), __( 'SEO Title', 'wd-seo' ), array( 'title' => WD_SEO_Meta::clean_post_title( $post ) ), $default_title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
+				<input type="text" id="wd_seo_title" aria-describedby="wd-seo-title-help" name="wd_seo_meta[title]" class="large-text" value="<?php echo esc_attr( (string) $seo['title'] ); ?>" placeholder="<?php echo esc_attr( $default_title ); ?>" data-wd-seo-count="60" data-wd-seo-preview="title"<?php echo self::token_attrs( array( 'title', 'sep', 'sitename', 'tagline' ), __( 'SEO Title', 'wd-seo' ), array( 'title' => WD_SEO_Meta::clean_post_title( $post ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in token_attrs(). ?> />
 				<p class="description" id="wd-seo-title-help">
 					<?php
 					self::render_ai_help(

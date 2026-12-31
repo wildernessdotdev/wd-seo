@@ -7,6 +7,7 @@ All notable changes to WD SEO are documented in this file.
 - Help notes with links to official documentation in the post SEO meta box and term SEO fields.
 
 ### Changed
+- Removed the redundant inline preview under SEO Title in the post meta box, keeping the live top preview and character counts. Term and template fields without a top preview retain their inline preview.
 - Moved the Check PageSpeed link below the search preview, above SEO Title, and styled it as a small secondary button.
 
 ## [0.5.3] - 2026-12-31

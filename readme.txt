@@ -61,6 +61,7 @@ If you explicitly enable **Enable PageSpeed Insights scores** under **Settings >
 == Changelog ==
 
 = 0.5.4 =
+* Removed the redundant inline preview under SEO Title in the post meta box; the live search preview at the top and the character counts remain.
 * Added help notes with links to official documentation to the post SEO meta box and term SEO fields.
 * Moved the Check PageSpeed link below the search preview and styled it as a small secondary button.
 
