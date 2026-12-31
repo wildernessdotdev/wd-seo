@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,11 @@ WD SEO is a lean, standard WordPress SEO plugin built by wilderness.dev. It focu
 2. Activate **WD SEO** through the **Plugins** screen in WordPress.
 3. Configure site-wide defaults under **Settings > SEO**.
 4. Edit per-post or per-term overrides in the **SEO** meta box or taxonomy edit screen.
+
+
+== Our promise ==
+
+WD SEO has no setup wizard, no upsells, no accounts, and no telemetry. Nothing leaves your site except the optional PageSpeed Insights request to Google, and only when you enable it. The health check makes loopback requests to your own site only.
 
 == External services ==
 
@@ -59,6 +64,13 @@ If you explicitly enable **Enable PageSpeed Insights scores** under **Settings >
 * `wd_seo_admin_bar_enabled` — Filter front-end admin bar SEO menu visibility.
 
 == Changelog ==
+
+= 0.7.0 =
+* Added wp wd-seo info [--format=json|table] and GET /wp-json/wd-seo/v1/info listing commands, settings, and template variables.
+* Added wp wd-seo settings export [--file=<path>] and wp wd-seo settings import <file> [--dry-run]. Import validates the schema version, types, and allowed values, reports unknown or invalid keys, shows the changes, and never imports secrets.
+* Added wp wd-seo check [--format=json|table] and GET /wp-json/wd-seo/v1/check. Public callers receive only id and status, cached for five minutes. Administrators receive full details.
+* Added wp wd-seo cleanup yoast [--dry-run] [--yes] [--restore=<backup>]. Dry-run is the default. Deletion writes and verifies a backup first. Yoast tables are listed and not dropped.
+* Documented that WD SEO has no setup wizard, upsells, accounts, or telemetry.
 
 = 0.6.0 =
 * Added a Yoast SEO importer: an Import from Yoast SEO section on Settings → SEO → Audit (shown when Yoast data exists) with preview, batched import with a progress bar, and an overwrite option.

@@ -754,6 +754,284 @@ class WD_SEO_CLI {
 
 		WP_CLI::success( sprintf( 'Imported %d fields from Yoast SEO. Yoast data was not changed.', $imported ) );
 	}
+
+	/**
+	 * List WD SEO commands, settings, and template variables.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : Output format. Default: json.
+	 * ---
+	 * default: json
+	 * options:
+	 *   - json
+	 *   - table
+	 * ---
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function info( $args, $assoc_args ) {
+		unset( $args );
+		$format = isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'json';
+		$data   = WD_SEO_Info::get();
+		if ( 'table' === $format ) {
+			$rows = array();
+			foreach ( $data['commands'] as $command ) {
+				$flags = array();
+				foreach ( $command['arguments'] as $argument ) {
+					$flags[] = $argument['name'];
+				}
+				$rows[] = array(
+					'section' => 'command',
+					'name'    => $command['command'],
+					'detail'  => implode( ' ', $flags ),
+				);
+			}
+			foreach ( $data['settings'] as $setting ) {
+				$detail = $setting['type'];
+				if ( isset( $setting['allowed'] ) ) {
+					$detail .= ': ' . implode( '|', $setting['allowed'] );
+				}
+				$rows[] = array(
+					'section' => 'setting',
+					'name'    => $setting['key'],
+					'detail'  => $detail,
+				);
+			}
+			foreach ( $data['variables'] as $variable ) {
+				$rows[] = array(
+					'section' => 'variable',
+					'name'    => $variable['variable'],
+					'detail'  => $variable['description'],
+				);
+			}
+			WP_CLI\Utils\format_items( 'table', $rows, array( 'section', 'name', 'detail' ) );
+			return;
+		}
+		WP_CLI::line( wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
+	 * Export or import WD SEO settings as JSON.
+	 *
+	 * Secrets such as the PageSpeed Insights API key are never exported or imported.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : export or import.
+	 *
+	 * [<file>]
+	 * : File to import. Required for import.
+	 *
+	 * [--file=<path>]
+	 * : Write the export to this file instead of stdout.
+	 *
+	 * [--dry-run]
+	 * : For import, show the changes without saving.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp wd-seo settings export
+	 *     wp wd-seo settings export --file=/tmp/wd-seo-settings.json
+	 *     wp wd-seo settings import /tmp/wd-seo-settings.json --dry-run
+	 *     wp wd-seo settings import /tmp/wd-seo-settings.json
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function settings( $args, $assoc_args ) {
+		$action = isset( $args[0] ) ? $args[0] : '';
+		if ( 'export' === $action ) {
+			$payload = WD_SEO_Settings_Transfer::export();
+			$json    = wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+			if ( ! empty( $assoc_args['file'] ) ) {
+				$file = $assoc_args['file'];
+				if ( false === file_put_contents( $file, $json . "\n" ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+					WP_CLI::error( 'Could not write ' . $file );
+				}
+				WP_CLI::success( 'Exported settings to ' . $file . '. Secrets such as the PageSpeed Insights API key are not included.' );
+				return;
+			}
+			WP_CLI::line( $json );
+			WP_CLI::log( 'Secrets such as the PageSpeed Insights API key are not included.' );
+			return;
+		}
+		if ( 'import' !== $action ) {
+			WP_CLI::error( 'Use: wp wd-seo settings export|import' );
+		}
+		if ( empty( $args[1] ) ) {
+			WP_CLI::error( 'Provide the JSON file to import.' );
+		}
+		$file = $args[1];
+		if ( ! is_readable( $file ) ) {
+			WP_CLI::error( 'Cannot read ' . $file );
+		}
+		$data = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$plan = WD_SEO_Settings_Transfer::plan( $data );
+		foreach ( $plan['errors'] as $error ) {
+			WP_CLI::warning( $error );
+		}
+		if ( ! $plan['ok'] ) {
+			WP_CLI::error( 'Import aborted. Nothing was changed.' );
+		}
+		if ( $plan['changes'] ) {
+			$rows = array();
+			foreach ( $plan['changes'] as $change ) {
+				$rows[] = array(
+					'key' => $change['key'],
+					'old' => wp_json_encode( $change['old'], JSON_UNESCAPED_SLASHES ),
+					'new' => wp_json_encode( $change['new'], JSON_UNESCAPED_SLASHES ),
+				);
+			}
+			WP_CLI\Utils\format_items( 'table', $rows, array( 'key', 'old', 'new' ) );
+		} else {
+			WP_CLI::log( 'No settings would change.' );
+		}
+		WP_CLI::log( 'Secrets such as the PageSpeed Insights API key are never imported.' );
+		if ( ! empty( $assoc_args['dry-run'] ) ) {
+			WP_CLI::success( 'Dry run complete. Nothing was changed.' );
+			return;
+		}
+		WD_SEO_Settings_Transfer::apply( $plan['accepted'] );
+		WP_CLI::success( sprintf( 'Imported settings. %d changed.', count( $plan['changes'] ) ) );
+	}
+
+	/**
+	 * Run WD SEO health checks.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : Output format. Default: table.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - json
+	 *   - table
+	 * ---
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function check( $args, $assoc_args ) {
+		unset( $args );
+		$format = isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'table';
+		$rows   = WD_SEO_Check::run();
+		if ( 'json' === $format ) {
+			WP_CLI::line( wp_json_encode( $rows, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+		WP_CLI\Utils\format_items( 'table', $rows, array( 'id', 'status', 'message', 'fix' ) );
+	}
+
+	/**
+	 * Back up and remove leftover Yoast SEO data, or restore a backup.
+	 *
+	 * Dry-run is the default. Deleting requires --yes or an interactive confirmation.
+	 * Refuses to run while Yoast SEO is active. Yoast custom tables are listed but not dropped.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <source>
+	 * : Only "yoast" is supported.
+	 *
+	 * [--dry-run]
+	 * : Show what would be removed without writing a backup or deleting. This is the default unless --yes is passed.
+	 *
+	 * [--yes]
+	 * : Delete without an interactive confirmation.
+	 *
+	 * [--restore=<backup>]
+	 * : Restore Yoast data from a backup JSON file.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp wd-seo cleanup yoast
+	 *     wp wd-seo cleanup yoast --yes
+	 *     wp wd-seo cleanup yoast --restore=/path/to/yoast-backup.json
+	 *
+	 * @param array<int, string>    $args       Positional args.
+	 * @param array<string, string> $assoc_args Flag args.
+	 */
+	public function cleanup( $args, $assoc_args ) {
+		$source = isset( $args[0] ) ? $args[0] : '';
+		if ( 'yoast' !== $source ) {
+			WP_CLI::error( 'Use: wp wd-seo cleanup yoast' );
+		}
+		if ( WD_SEO_Cleanup_Yoast::yoast_active() ) {
+			WP_CLI::error( 'Yoast SEO is active. Deactivate it before cleaning up its data.' );
+		}
+
+		if ( ! empty( $assoc_args['restore'] ) ) {
+			$result = WD_SEO_Cleanup_Yoast::restore( $assoc_args['restore'] );
+			if ( is_wp_error( $result ) ) {
+				WP_CLI::error( $result->get_error_message() );
+			}
+			$rows = array();
+			foreach ( array( 'postmeta', 'termmeta', 'options' ) as $kind ) {
+				$rows[] = array(
+					'item'     => $kind,
+					'expected' => $result['expected'][ $kind ],
+					'current'  => $result['current'][ $kind ],
+				);
+			}
+			WP_CLI\Utils\format_items( 'table', $rows, array( 'item', 'expected', 'current' ) );
+			if ( ! empty( $result['checksum_match'] ) ) {
+				WP_CLI::success( 'Restore complete. Counts and checksum match the backup.' );
+			} else {
+				WP_CLI::warning( 'Restore finished, but the checksum does not match the backup.' );
+			}
+			return;
+		}
+
+		if ( ! WD_SEO_Cleanup_Yoast::wd_imported() ) {
+			WP_CLI::warning( 'No WD SEO post or term SEO data was found. Import from Yoast before removing Yoast data.' );
+		}
+
+		$data   = WD_SEO_Cleanup_Yoast::collect();
+		$counts = WD_SEO_Cleanup_Yoast::counts( $data );
+		$rows   = array();
+		foreach ( $counts as $kind => $count ) {
+			$rows[] = array(
+				'item'  => $kind,
+				'count' => $count,
+			);
+		}
+		WP_CLI\Utils\format_items( 'table', $rows, array( 'item', 'count' ) );
+		foreach ( $data['tables'] as $table ) {
+			WP_CLI::log( sprintf( 'Yoast table left in place: %s (%d rows)', $table['table'], $table['rows'] ) );
+		}
+
+		$dry = ! empty( $assoc_args['dry-run'] ) || empty( $assoc_args['yes'] );
+		if ( $dry && empty( $assoc_args['yes'] ) && empty( $assoc_args['dry-run'] ) && self::is_interactive() ) {
+			WP_CLI::confirm( 'Back up and delete this Yoast data?' );
+			$dry = false;
+		}
+		if ( $dry ) {
+			WP_CLI::success( 'Dry run complete. Nothing was written or deleted. Pass --yes to back up and delete.' );
+			return;
+		}
+
+		$file = WD_SEO_Cleanup_Yoast::write_backup( $data );
+		if ( is_wp_error( $file ) ) {
+			WP_CLI::error( $file->get_error_message() . ' Nothing was deleted.' );
+		}
+		WP_CLI::log( 'Backup verified: ' . $file );
+		$deleted = WD_SEO_Cleanup_Yoast::delete( $data );
+		WP_CLI::success( sprintf( 'Deleted %1$d post meta, %2$d term meta, and %3$d options. Restore with wp wd-seo cleanup yoast --restore=%4$s', $deleted['postmeta'], $deleted['termmeta'], $deleted['options'], $file ) );
+	}
+
+	/**
+	 * Whether the command is running in an interactive terminal.
+	 *
+	 * @return bool
+	 */
+	private static function is_interactive() {
+		return function_exists( 'posix_isatty' ) && defined( 'STDIN' ) && posix_isatty( STDIN );
+	}
 }
 
 WP_CLI::add_command( 'wd-seo', 'WD_SEO_CLI' );

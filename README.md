@@ -23,6 +23,22 @@ Yoast's data is only read, never changed or deleted, so switching back is easy: 
 
 AI agents can follow the step-by-step recipe in [AGENTS.md](AGENTS.md).
 
+## Our promise
+
+WD SEO has no setup wizard, no upsells, no accounts, and no telemetry. Nothing leaves your site except the optional PageSpeed Insights request to Google, and only when you enable it. That request sends your homepage URL and, if you saved one, your PageSpeed API key. The health check makes loopback requests to your own site only.
+
+More WP-CLI commands:
+
+```bash
+wp wd-seo check
+wp wd-seo info --format=json
+wp wd-seo settings export --file=wd-seo-settings.json
+wp wd-seo settings import wd-seo-settings.json --dry-run
+wp wd-seo cleanup yoast --dry-run
+```
+
+Use wp wd-seo check for health checks before and after a switch. Use wp wd-seo settings export and wp wd-seo settings import to copy settings between sites; secrets such as the PageSpeed API key are left out. wp wd-seo cleanup yoast is an optional last step after Yoast is deactivated: it backs up Yoast data, verifies the backup, and deletes it only with --yes. Restore a backup with wp wd-seo cleanup yoast --restore=<backup>.
+
 ## Features
 
 - **Titles & Meta Descriptions**: Per-site, per-post-type, per-taxonomy, and per-item overrides with inline token chips and live previews.

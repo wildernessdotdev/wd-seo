@@ -2,6 +2,15 @@
 
 All notable changes to WD SEO are documented in this file.
 
+## [0.7.0] - 2026-12-31
+### Added
+- wp wd-seo info [--format=json|table] and REST GET wd-seo/v1/info (manage_options), listing commands and flags, settings with type, default, and allowed values, and template variables.
+- wp wd-seo settings export [--file=<path>] and wp wd-seo settings import <file> [--dry-run], with schema validation, a diff, and secrets excluded.
+- wp wd-seo check [--format=json|table] and REST GET wd-seo/v1/check. Public responses contain only id and status and are cached for five minutes.
+- wp wd-seo cleanup yoast [--dry-run] [--yes] [--restore=<backup>], with a verified JSON backup in uploads/wd-seo-backups/.
+- IDEAS.md, noting exact-path redirects with import from Rank Math/Yoast are not planned because sites use Redirection.
+- A short promise in README.md and readme.txt: no setup wizard, upsells, accounts, or telemetry.
+
 ## [0.6.0] - 2026-12-31
 ### Added
 - Yoast SEO importer. An Import from Yoast SEO section on Settings → SEO → Audit appears when Yoast data exists, with Preview import, a batched import with a progress bar, and an overwrite checkbox.

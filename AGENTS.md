@@ -35,6 +35,13 @@ For an AI agent with WP-CLI access to the site. Run these from the WordPress roo
    Titles, descriptions, canonicals, and robots should match, apart from robots directives WD SEO always adds (max-snippet, max-image-preview, max-video-preview). Known differences: WD SEO does not fall back to the first image in the content for Open Graph, JSON-LD has a different shape, and Yoast's Twitter "Written by" and reading-time labels are not output. Report any other difference.
    While Yoast is inactive, old Yoast sitemap URLs such as /post-sitemap.xml and /category-sitemap.xml redirect (301) to the matching core wp-sitemap URLs, and /sitemap_index.xml redirects to /wp-sitemap.xml.
 
+## Pre-flight, multi-site setup, and optional cleanup
+
+1. **Pre-flight.** Run wp wd-seo check, or wp wd-seo check --format=json, before switching. Each row has an id, a status of pass, warn, or fail, a message, and a fix hint. Report every warn and fail. The same checks are at GET /wp-json/wd-seo/v1/check: administrators get full detail, and public callers get only id and status.
+2. **See what WD SEO supports.** wp wd-seo info --format=json lists every wp wd-seo command and its flags, every setting with its type, default, and allowed values, and the title template variables. The REST twin is GET /wp-json/wd-seo/v1/info and requires manage_options.
+3. **Copy settings between sites.** On the source site run wp wd-seo settings export --file=wd-seo-settings.json. On the target site run wp wd-seo settings import wd-seo-settings.json --dry-run, review the diff and any unknown or invalid keys, then run wp wd-seo settings import wd-seo-settings.json. Secrets such as the PageSpeed API key are never exported or imported.
+4. **Optional last step: remove leftover Yoast data.** Only after Yoast is deactivated and the import has been checked. wp wd-seo cleanup yoast and wp wd-seo cleanup yoast --dry-run only report counts. wp wd-seo cleanup yoast --yes writes a backup to wp-content/uploads/wd-seo-backups/, verifies it, then deletes Yoast post meta, term meta, and options. Yoast tables are listed and left in place. Restore with wp wd-seo cleanup yoast --restore=<backup>. The command refuses to run while Yoast is active.
+
 ### Rollback
 
 ```
