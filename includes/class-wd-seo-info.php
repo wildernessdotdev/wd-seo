@@ -171,10 +171,33 @@ class WD_SEO_Info {
 			}
 			if ( $subs && in_array( $name, array( 'settings', 'cleanup' ), true ) ) {
 				foreach ( $subs as $sub ) {
+					$sub_args = $args;
+					$sub_desc = $desc;
+					if ( 'settings' === $name ) {
+						$sub_args = array();
+						foreach ( $args as $arg ) {
+							if ( 'action' === $arg['name'] && 'positional' === $arg['kind'] ) {
+								continue;
+							}
+							if ( 'export' === $sub ) {
+								if ( 'file' === $arg['name'] && 'flag' === $arg['kind'] ) {
+									$sub_args[] = $arg;
+								}
+							} elseif ( 'import' === $sub ) {
+								if ( 'file' === $arg['name'] && 'positional' === $arg['kind'] ) {
+									$arg['required'] = true;
+									$sub_args[]      = $arg;
+								} elseif ( 'dry-run' === $arg['name'] && 'flag' === $arg['kind'] ) {
+									$sub_args[] = $arg;
+								}
+							}
+						}
+						$sub_desc = 'export' === $sub ? 'Export WD SEO settings as JSON.' : 'Import WD SEO settings from a JSON file.';
+					}
 					$out[] = array(
 						'command'     => 'wp wd-seo ' . $name . ' ' . $sub,
-						'description' => $desc,
-						'arguments'   => $args,
+						'description' => $sub_desc,
+						'arguments'   => $sub_args,
 					);
 				}
 				continue;

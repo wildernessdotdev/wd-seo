@@ -10,6 +10,7 @@ All notable changes to WD SEO are documented in this file.
 - wp wd-seo cleanup yoast [--dry-run] [--yes] [--restore=<backup>], with a verified JSON backup in uploads/wd-seo-backups/.
 - IDEAS.md, noting exact-path redirects with import from Rank Math/Yoast are not planned because sites use Redirection.
 - A short promise in README.md and readme.txt: no setup wizard, upsells, accounts, or telemetry.
+- Health check title_tag now uses the homepage output from the same request as duplicate_head_tags, and treats block themes as supporting the document title. info lists separate, accurate arguments for settings export and settings import.
 
 ## [0.6.0] - 2026-12-31
 ### Added

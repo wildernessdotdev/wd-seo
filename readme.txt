@@ -71,6 +71,7 @@ If you explicitly enable **Enable PageSpeed Insights scores** under **Settings >
 * Added wp wd-seo check [--format=json|table] and GET /wp-json/wd-seo/v1/check. Public callers receive only id and status, cached for five minutes. Administrators receive full details.
 * Added wp wd-seo cleanup yoast [--dry-run] [--yes] [--restore=<backup>]. Dry-run is the default. Deletion writes and verifies a backup first. Yoast tables are listed and not dropped.
 * Documented that WD SEO has no setup wizard, upsells, accounts, or telemetry.
+* Fixed a false title tag warning on block themes, and listed separate arguments for settings export and settings import in wp wd-seo info.
 
 = 0.6.0 =
 * Added a Yoast SEO importer: an Import from Yoast SEO section on Settings → SEO → Audit (shown when Yoast data exists) with preview, batched import with a progress bar, and an overwrite option.

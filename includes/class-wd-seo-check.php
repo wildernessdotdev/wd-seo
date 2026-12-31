@@ -16,6 +16,13 @@ class WD_SEO_Check {
 	const TIMEOUT   = 8;
 
 	/**
+	 * Homepage response shared by the title and duplicate checks during one run.
+	 *
+	 * @var array|WP_Error|null
+	 */
+	private static $home = null;
+
+	/**
 	 * Register the REST route.
 	 */
 	public static function init() {
@@ -66,7 +73,8 @@ class WD_SEO_Check {
 	 * @return array<int, array{id:string,status:string,message:string,fix:string}>
 	 */
 	public static function run() {
-		return array(
+		self::$home = self::fetch( home_url( '/' ) );
+		$rows       = array(
 			self::title_tag(),
 			self::sitemap(),
 			self::conflicts(),
@@ -76,6 +84,8 @@ class WD_SEO_Check {
 			self::duplicates(),
 			self::pagespeed(),
 		);
+		self::$home = null;
+		return $rows;
 	}
 
 	/**
@@ -149,10 +159,21 @@ class WD_SEO_Check {
 	 * @return array{id:string,status:string,message:string,fix:string}
 	 */
 	private static function title_tag() {
-		if ( current_theme_supports( 'title-tag' ) ) {
-			return self::row( 'title_tag', 'pass', 'The theme supports title-tag.' );
+		$fix = 'Use a block theme, or a theme that calls add_theme_support( "title-tag" ).';
+		if ( null !== self::$home && ! is_wp_error( self::$home ) && 200 === (int) wp_remote_retrieve_response_code( self::$home ) ) {
+			$body = (string) wp_remote_retrieve_body( self::$home );
+			if ( preg_match( '/<head[^>]*>(.*?)<\/head>/is', $body, $m ) ) {
+				$titles = preg_match_all( '/<title[\s>]/i', $m[1] );
+				if ( 1 === $titles ) {
+					return self::row( 'title_tag', 'pass', 'The homepage outputs exactly one title tag.' );
+				}
+				return self::row( 'title_tag', 'warn', sprintf( 'The homepage head outputs %d title tags; expected one.', $titles ), $fix );
+			}
 		}
-		return self::row( 'title_tag', 'warn', 'The theme does not declare title-tag support, so WD SEO cannot reliably set the document title.', 'Use a theme that calls add_theme_support( "title-tag" ).' );
+		if ( wp_is_block_theme() || current_theme_supports( 'title-tag' ) ) {
+			return self::row( 'title_tag', 'pass', 'The theme supports the WordPress document title.' );
+		}
+		return self::row( 'title_tag', 'warn', 'The theme does not declare title-tag support, so WD SEO cannot reliably set the document title.', $fix );
 	}
 
 	/**
@@ -264,7 +285,7 @@ class WD_SEO_Check {
 	 * @return array{id:string,status:string,message:string,fix:string}
 	 */
 	private static function duplicates() {
-		$response = self::fetch( home_url( '/' ) );
+		$response = null !== self::$home ? self::$home : self::fetch( home_url( '/' ) );
 		if ( is_wp_error( $response ) ) {
 			return self::row( 'duplicate_head_tags', 'warn', 'Could not request the homepage: ' . $response->get_error_message(), 'Check that the site can make loopback requests.' );
 		}
