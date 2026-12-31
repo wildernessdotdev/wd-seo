@@ -1,6 +1,6 @@
 # WD SEO Roadmap
 
-Lean, standard, agent-friendly WordPress SEO plugin by Wilderness Dev (`wd-seo`).
+Lean, standard, agent-friendly WordPress SEO plugin by wilderness.dev (`wd-seo`).
 
 ## Ideas
 - One-click migration/import tool for The SEO Framework and Yoast meta keys (`wp wd-seo import tsf|yoast`).
@@ -16,6 +16,7 @@ Lean, standard, agent-friendly WordPress SEO plugin by Wilderness Dev (`wd-seo`)
 - Breadcrumb block or shortcode backed by the same BreadcrumbList logic.
 
 ## Done
+- **v0.5.2**: AI & llms.txt help notes and Fill from site suggestions.
 - **v0.5.0**: Fixed PageSpeed manual runs (direct sequential REST execution + structured WP_DEBUG logging + clear error classification), full security hardening pass, WPCS/Plugin Check compliance, uninstall meta cleanup, and public release prep (LICENSE, README.md, CHANGELOG.md, screenshots).
 - **v0.4.3**: Stack long-label checkbox groups and restore Default noindex beside Titles & Meta fields.
 - **v0.4.2**: Consistent left-aligned checkbox groups across all settings tabs.

@@ -2,6 +2,14 @@
 
 All notable changes to WD SEO are documented in this file.
 
+## [0.5.2] - 2026-12-31
+### Added
+- **AI & llms.txt help**: Added short help notes with links to the official llms.txt specification and Google Search Central.
+- **Fill from site**: Added per-field and fill-all controls that generate llms.txt suggestions from public content through an administrator-only REST endpoint. Suggestions are saved only when settings are saved. First activation populates empty fields.
+
+### Changed
+- Standardized plugin attribution to wilderness.dev.
+
 ## [0.5.1] - 2026-12-31
 ### Fixed
 - **PageSpeed Insights scores**: Fixed requests with an API key dropping all but the SEO category, leaving Performance, Accessibility, and Best Practices without scores. Category parameters are now appended after the API key is added, and the target URL is properly encoded.

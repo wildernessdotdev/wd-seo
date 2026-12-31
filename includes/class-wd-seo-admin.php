@@ -76,6 +76,28 @@ class WD_SEO_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		$is_audit = ( 'settings_page_wd-seo' === $hook && 'audit' === $tab );
+		if ( 'settings_page_wd-seo' === $hook && 'ai' === $tab && current_user_can( 'manage_options' ) ) {
+			$suggest_ver = WD_SEO_VERSION . '.' . (string) @filemtime( WD_SEO_DIR . 'assets/llms-suggest.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			wp_enqueue_script( 'wd-seo-llms-suggest', WD_SEO_URL . 'assets/llms-suggest.js', array(), $suggest_ver, true );
+			wp_localize_script(
+				'wd-seo-llms-suggest',
+				'wdSeoLlmsSuggest',
+				array(
+					'url'    => esc_url_raw( rest_url( 'wd-seo/v1/llms-suggest' ) ),
+					'nonce'  => wp_create_nonce( 'wp_rest' ),
+					'fields' => array( 'llms_blockquote', 'llms_intro', 'llms_featured_heading', 'llms_featured_items', 'llms_category_groups' ),
+					'i18n'   => array(
+						'confirm' => __( 'This will replace what\'s in this field. Nothing is saved until you click Save Changes.', 'wd-seo' ),
+						'loading' => __( 'Generating suggestions…', 'wd-seo' ),
+						'filled'  => __( 'Fields filled. Nothing is saved until you click Save Changes.', 'wd-seo' ),
+						'partial' => __( 'Fields filled where suggestions were available. Nothing is saved until you click Save Changes.', 'wd-seo' ),
+						'empty'   => __( 'No suggestion is available from your public content. The field was left unchanged.', 'wd-seo' ),
+						'failed'  => __( 'Could not generate suggestions. Reload the page and try again.', 'wd-seo' ),
+					),
+				)
+			);
+		}
+
 		if ( ! $is_audit ) {
 			return;
 		}
@@ -647,6 +669,36 @@ class WD_SEO_Admin {
 	}
 
 	/**
+	 * Render escaped help text with links to official documentation.
+	 *
+	 * @param string                         $template Translated help text with placeholders.
+	 * @param array<int, array<int, string>> $links    Each link contains a URL and translated label.
+	 * @param string[]                       $codes    Literal examples inserted before the links.
+	 */
+	private static function render_ai_help( $template, array $links, array $codes = array() ) {
+		$values = array();
+		foreach ( $codes as $code ) {
+			$values[] = '<code>' . esc_html( $code ) . '</code>';
+		}
+		foreach ( $links as $link ) {
+			$values[] = '<a href="' . esc_url( $link[0] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $link[1] )
+				. '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'wd-seo' ) . '</span></a>';
+		}
+		echo wp_kses(
+			vsprintf( esc_html( $template ), $values ),
+			array(
+				'a'    => array(
+					'href'   => true,
+					'target' => true,
+					'rel'    => true,
+				),
+				'code' => array(),
+				'span' => array( 'class' => true ),
+			)
+		);
+	}
+
+	/**
 	 * Render AI & llms.txt tab.
 	 *
 	 * @param array<string, mixed> $opts Saved options.
@@ -655,16 +707,32 @@ class WD_SEO_Admin {
 		$post_types = WD_SEO_Options::get_public_post_types( false );
 		$md_pts     = (array) $opts['markdown_post_types'];
 		?>
+		<p class="wd-seo-fill-all">
+			<button type="button" class="button" data-wd-seo-fill="all"><?php esc_html_e( 'Fill all from site', 'wd-seo' ); ?></button>
+			<span class="description" id="wd-seo-fill-status" role="status" aria-live="polite"></span>
+		</p>
 		<table class="form-table" role="presentation">
 			<tr>
 				<th scope="row"><?php esc_html_e( 'AI Endpoints', 'wd-seo' ); ?></th>
 				<td>
-					<div class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked">
+					<div class="wd-seo-checkbox-group wd-seo-checkbox-group--stacked" role="group" aria-describedby="wd-seo-endpoints-help">
 						<label><input type="checkbox" name="wd_seo[llms_enabled]" value="1" <?php checked( ! empty( $opts['llms_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms.txt and advertise via Link / <link rel="describedby">', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[llms_full_enabled]" value="1" <?php checked( ! empty( $opts['llms_full_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve /llms-full.txt (full Markdown of all published posts and pages)', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[markdown_enabled]" value="1" <?php checked( ! empty( $opts['markdown_enabled'] ) ); ?> /> <?php esc_html_e( 'Serve Markdown copies (.md URLs, ?format=markdown, Accept: text/markdown)', 'wd-seo' ); ?></label>
 						<label><input type="checkbox" name="wd_seo[llms_cache_enabled]" value="1" <?php checked( ! empty( $opts['llms_cache_enabled'] ) ); ?> /> <?php esc_html_e( 'Cache generated llms.txt / llms-full.txt in transients (12 hours, auto-flushed on publish)', 'wd-seo' ); ?></label>
 					</div>
+					<p class="description" id="wd-seo-endpoints-help">
+						<?php
+						self::render_ai_help(
+							/* translators: 1: Link to the llms.txt proposal, 2: Link to Google Search Central. */
+							__( '/llms.txt lists key content for AI tools; /llms-full.txt combines full content; Markdown copies serve single pages. Cache on large sites or if generation is slow (cleared on publish). See %1$s and %2$s.', 'wd-seo' ),
+							array(
+								array( 'https://llmstxt.org/#proposal', __( 'llms.txt proposal', 'wd-seo' ) ),
+								array( 'https://developers.google.com/search/docs/fundamentals/ai-optimization-guide', __( 'Google Search Central', 'wd-seo' ) ),
+							)
+						);
+						?>
+					</p>
 				</td>
 			</tr>
 			<tr>
@@ -681,7 +749,17 @@ class WD_SEO_Admin {
 							</label>
 						<?php endforeach; ?>
 					</fieldset>
-					<p class="description" id="wd-seo-llms-post-types-help"><?php esc_html_e( 'Post types included in /llms.txt and /llms-full.txt. Individual Markdown copies are controlled separately below.', 'wd-seo' ); ?></p>
+					<p class="description" id="wd-seo-llms-post-types-help">
+						<?php
+						self::render_ai_help(
+							/* translators: Link text replaces %s. */
+							__( 'Lists these post types in /llms.txt and /llms-full.txt. It does not enable individual Markdown copies; choose those below. See %s.', 'wd-seo' ),
+							array(
+								array( 'https://llmstxt.org/#format', __( 'llms.txt format', 'wd-seo' ) ),
+							)
+						);
+						?>
+					</p>
 				</td>
 			</tr>
 			<tr>
@@ -695,37 +773,106 @@ class WD_SEO_Admin {
 							</label>
 						<?php endforeach; ?>
 					</div>
+					<p class="description" id="wd-seo-markdown-help">
+						<?php
+						self::render_ai_help(
+							/* translators: Link text replaces %s. */
+							__( 'Provides Markdown copies of individual items of these types. It does not add them to /llms.txt or /llms-full.txt. See %s.', 'wd-seo' ),
+							array(
+								array( 'https://llmstxt.org/#proposal', __( 'llms.txt proposal', 'wd-seo' ) ),
+							)
+						);
+						?>
+					</p>
 				</td>
 			</tr>
 			<tr>
 				<th scope="row"><label for="wd_seo_llms_blockquote"><?php esc_html_e( 'llms.txt Summary (> quote)', 'wd-seo' ); ?></label></th>
 				<td>
-					<textarea class="large-text" rows="3" name="wd_seo[llms_blockquote]" id="wd_seo_llms_blockquote"><?php echo esc_textarea( (string) $opts['llms_blockquote'] ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'Shown as the opening blockquote under # Site Name. Defaults to site tagline.', 'wd-seo' ); ?></p>
+					<textarea class="large-text" rows="3" name="wd_seo[llms_blockquote]" aria-describedby="wd-seo-llms_blockquote-help" id="wd_seo_llms_blockquote"><?php echo esc_textarea( (string) $opts['llms_blockquote'] ); ?></textarea>
+					<p class="description" id="wd-seo-llms_blockquote-help">
+						<?php
+						self::render_ai_help(
+							/* translators: Link text replaces %s. */
+							__( 'Write one or two sentences on what the site is and who it is for. This becomes the > blockquote; leave blank to use your site tagline. See %s.', 'wd-seo' ),
+							array(
+								array( 'https://llmstxt.org/#format', __( 'llms.txt format', 'wd-seo' ) ),
+							)
+						);
+						?>
+					</p>
+					<p class="wd-seo-fill"><button type="button" class="button-link" data-wd-seo-fill="llms_blockquote"><?php esc_html_e( 'Fill from site', 'wd-seo' ); ?><span class="screen-reader-text">: <?php esc_html_e( 'llms.txt Summary', 'wd-seo' ); ?></span></button></p>
 				</td>
 			</tr>
 			<tr>
 				<th scope="row"><label for="wd_seo_llms_intro"><?php esc_html_e( 'llms.txt Intro Paragraphs', 'wd-seo' ); ?></label></th>
 				<td>
-					<textarea class="large-text" rows="4" name="wd_seo[llms_intro]" id="wd_seo_llms_intro"><?php echo esc_textarea( (string) $opts['llms_intro'] ); ?></textarea>
+					<textarea class="large-text" rows="4" name="wd_seo[llms_intro]" aria-describedby="wd-seo-llms_intro-help" id="wd_seo_llms_intro"><?php echo esc_textarea( (string) $opts['llms_intro'] ); ?></textarea>
+					<p class="description" id="wd-seo-llms_intro-help">
+						<?php
+						self::render_ai_help(
+							/* translators: Link text replaces %s. */
+							__( 'Optional extra context after the summary, such as how to interpret your content. Write paragraphs without headings. See %s.', 'wd-seo' ),
+							array(
+								array( 'https://llmstxt.org/#format', __( 'llms.txt format', 'wd-seo' ) ),
+							)
+						);
+						?>
+					</p>
+					<p class="wd-seo-fill"><button type="button" class="button-link" data-wd-seo-fill="llms_intro"><?php esc_html_e( 'Fill from site', 'wd-seo' ); ?><span class="screen-reader-text">: <?php esc_html_e( 'llms.txt Intro Paragraphs', 'wd-seo' ); ?></span></button></p>
 				</td>
 			</tr>
 			<tr>
 				<th scope="row"><label for="wd_seo_llms_featured_heading"><?php esc_html_e( 'Featured Section Heading', 'wd-seo' ); ?></label></th>
-				<td><input type="text" class="large-text" name="wd_seo[llms_featured_heading]" id="wd_seo_llms_featured_heading" value="<?php echo esc_attr( (string) $opts['llms_featured_heading'] ); ?>" placeholder="## Start here" /></td>
+				<td>
+					<input type="text" class="large-text" name="wd_seo[llms_featured_heading]" aria-describedby="wd-seo-llms_featured_heading-help" id="wd_seo_llms_featured_heading" value="<?php echo esc_attr( (string) $opts['llms_featured_heading'] ); ?>" placeholder="## Start here" />
+					<p class="description" id="wd-seo-llms_featured_heading-help">
+						<?php
+						self::render_ai_help(
+							/* translators: Link text replaces %s. */
+							__( 'Enter an H2 heading, such as ## Start here, for the section listing your start-here or cornerstone pages. See %s.', 'wd-seo' ),
+							array(
+								array( 'https://llmstxt.org/#format', __( 'llms.txt format', 'wd-seo' ) ),
+							)
+						);
+						?>
+					</p>
+					<p class="wd-seo-fill"><button type="button" class="button-link" data-wd-seo-fill="llms_featured_heading"><?php esc_html_e( 'Fill from site', 'wd-seo' ); ?><span class="screen-reader-text">: <?php esc_html_e( 'Featured Section Heading', 'wd-seo' ); ?></span></button></p>
+				</td>
 			</tr>
 			<tr>
 				<th scope="row"><label for="wd_seo_llms_featured_items"><?php esc_html_e( 'Featured Slugs', 'wd-seo' ); ?></label></th>
 				<td>
-					<textarea class="large-text code" rows="4" name="wd_seo[llms_featured_items]" id="wd_seo_llms_featured_items" placeholder="slug | Optional custom description"><?php echo esc_textarea( (string) $opts['llms_featured_items'] ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'One per line: slug or slug | custom description (supports %%permalink%%).', 'wd-seo' ); ?></p>
+					<textarea class="large-text code" rows="4" name="wd_seo[llms_featured_items]" aria-describedby="wd-seo-llms_featured_items-help" id="wd_seo_llms_featured_items" placeholder="slug | Optional custom description"><?php echo esc_textarea( (string) $opts['llms_featured_items'] ); ?></textarea>
+					<p class="description" id="wd-seo-llms_featured_items-help">
+						<?php
+						self::render_ai_help(
+							/* translators: 1: Example featured entry, 2: URL placeholder token, 3: Link to the llms.txt example. */
+							__( 'Feature start-here or cornerstone pages, one slug | description per line, e.g. %1$s (supports %2$s). See %3$s.', 'wd-seo' ),
+							array( array( 'https://llmstxt.org/#example', __( 'llms.txt example', 'wd-seo' ) ) ),
+							array( 'about | Who we are and what we do', '%%permalink%%' )
+						);
+						?>
+					</p>
+					<p class="wd-seo-fill"><button type="button" class="button-link" data-wd-seo-fill="llms_featured_items"><?php esc_html_e( 'Fill from site', 'wd-seo' ); ?><span class="screen-reader-text">: <?php esc_html_e( 'Featured Slugs', 'wd-seo' ); ?></span></button></p>
 				</td>
 			</tr>
 			<tr>
 				<th scope="row"><label for="wd_seo_llms_category_groups"><?php esc_html_e( 'Category Sections', 'wd-seo' ); ?></label></th>
 				<td>
-					<textarea class="large-text code" rows="3" name="wd_seo[llms_category_groups]" id="wd_seo_llms_category_groups" placeholder="Category Name | ## Section Heading"><?php echo esc_textarea( (string) $opts['llms_category_groups'] ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'Optional. One per line: Category Name | ## Section Heading. Leave blank for a single ## Posts list.', 'wd-seo' ); ?></p>
+					<textarea class="large-text code" rows="3" name="wd_seo[llms_category_groups]" aria-describedby="wd-seo-llms_category_groups-help" id="wd_seo_llms_category_groups" placeholder="Category Name | ## Section Heading"><?php echo esc_textarea( (string) $opts['llms_category_groups'] ); ?></textarea>
+					<p class="description" id="wd-seo-llms_category_groups-help">
+						<?php
+						self::render_ai_help(
+							/* translators: Link text replaces %s. */
+							__( 'Group posts by category, one Category Name | ## Section Heading per line, e.g. News | ## Latest news. Leave blank for a single ## Posts list. See %s.', 'wd-seo' ),
+							array(
+								array( 'https://llmstxt.org/#format', __( 'llms.txt format', 'wd-seo' ) ),
+							)
+						);
+						?>
+					</p>
+					<p class="wd-seo-fill"><button type="button" class="button-link" data-wd-seo-fill="llms_category_groups"><?php esc_html_e( 'Fill from site', 'wd-seo' ); ?><span class="screen-reader-text">: <?php esc_html_e( 'Category Sections', 'wd-seo' ); ?></span></button></p>
 				</td>
 			</tr>
 			<tr>

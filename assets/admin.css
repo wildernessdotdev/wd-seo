@@ -503,3 +503,22 @@
 .wp-admin .wd-seo-wrap .form-table td fieldset.wd-seo-checkbox-group > label {
 	margin: 0 !important;
 }
+
+/* AI & llms.txt suggestions. */
+.wd-seo-wrap .wd-seo-fill-all {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 0 0 16px;
+}
+
+.wd-seo-wrap .form-table .wd-seo-fill {
+	margin: 4px 0 0;
+}
+
+.wd-seo-wrap .wd-seo-fill .button-link {
+	font-size: 12px;
+	padding: 0;
+	text-decoration: underline;
+}

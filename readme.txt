@@ -1,10 +1,10 @@
 === WD SEO ===
-Contributors: wildernessdev
+Contributors: wilderness.dev
 Tags: seo, llms.txt, markdown, schema, sitemap
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.5.1
+Stable tag: 0.5.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Lean WordPress SEO with clean titles, meta tags, JSON-LD schema, core sitemaps, 
 
 == Description ==
 
-WD SEO is a lean, standard WordPress SEO plugin built by Wilderness Dev. It focuses on what search engines and AI agents actually use, without upsells, dashboard widgets, admin notices, or bloat.
+WD SEO is a lean, standard WordPress SEO plugin built by wilderness.dev. It focuses on what search engines and AI agents actually use, without upsells, dashboard widgets, admin notices, or bloat.
 
 = Included features =
 * **Titles & Meta Descriptions**: Per-site, per-post-type, per-taxonomy, and per-item overrides with token chips and clean fallbacks.
@@ -59,6 +59,12 @@ If you explicitly enable **Enable PageSpeed Insights scores** under **Settings >
 * `wd_seo_admin_bar_enabled` — Filter front-end admin bar SEO menu visibility.
 
 == Changelog ==
+
+= 0.5.2 =
+* Added help notes with links to official documentation to the AI & llms.txt settings tab.
+* Added Fill from site controls that generate llms.txt suggestions from public content, saved only when you save settings.
+* Populate empty llms.txt settings with suggestions on first activation.
+* Standardized plugin attribution to wilderness.dev.
 
 = 0.5.1 =
 * Fixed PageSpeed Insights requests with an API key returning only the SEO score. Requests now include all four categories and properly encode the target URL, including URLs with query strings.

@@ -1,6 +1,6 @@
 # WD SEO
 
-Lean, standard WordPress SEO plugin by [Wilderness Dev](https://wilderness.dev) — modern search engine essentials plus `/llms.txt`, Markdown endpoints, a scalable SEO audit index, WP-CLI, REST meta, and WordPress Abilities API support for MCP.
+Lean, standard WordPress SEO plugin by [wilderness.dev](https://wilderness.dev) — modern search engine essentials plus `/llms.txt`, Markdown endpoints, a scalable SEO audit index, WP-CLI, REST meta, and WordPress Abilities API support for MCP.
 
 No upsells, no dashboard widgets, no admin notices, and no external API calls unless explicitly enabled.
 
@@ -34,7 +34,7 @@ No upsells, no dashboard widgets, no admin notices, and no external API calls un
 Or install via WP-CLI:
 
 ```bash
-wp plugin install https://github.com/wildernessdotdev/wd-seo/releases/latest/download/wd-seo-0.5.1.zip --activate
+wp plugin install https://github.com/wildernessdotdev/wd-seo/releases/latest/download/wd-seo-0.5.2.zip --activate
 ```
 
 ## Requirements

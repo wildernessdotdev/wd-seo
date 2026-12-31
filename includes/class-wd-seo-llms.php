@@ -148,6 +148,16 @@ class WD_SEO_LLMS {
 	}
 
 	/**
+	 * Resolve a suggested featured slug using the llms.txt generator rules.
+	 *
+	 * @param string $slug Post slug or path.
+	 * @return WP_Post|null
+	 */
+	public static function resolve_featured_slug( $slug ) {
+		return self::find_selected( $slug, self::get_post_types() );
+	}
+
+	/**
 	 * Find a slug among the types selected for llms output.
 	 *
 	 * @param string   $slug  Post slug or path.
