@@ -2,6 +2,10 @@
 
 All notable changes to WD SEO are documented in this file.
 
+## [0.5.1] - 2026-12-31
+### Fixed
+- **PageSpeed Insights scores**: Fixed requests with an API key dropping all but the SEO category, leaving Performance, Accessibility, and Best Practices without scores. Category parameters are now appended after the API key is added, and the target URL is properly encoded.
+
 ## [0.5.0] - 2026-12-31
 ### Fixed
 - **PageSpeed Insights manual runs**: Switched manual "Run again" checks from WP-Cron queueing (which stalled on hosts with `DISABLE_WP_CRON`) to sequential synchronous REST calls (mobile then desktop), with stale-pending TTL expiry (15 minutes).

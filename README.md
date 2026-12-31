@@ -34,7 +34,7 @@ No upsells, no dashboard widgets, no admin notices, and no external API calls un
 Or install via WP-CLI:
 
 ```bash
-wp plugin install https://github.com/wildernessdotdev/wd-seo/releases/latest/download/wd-seo-0.5.0.zip --activate
+wp plugin install https://github.com/wildernessdotdev/wd-seo/releases/latest/download/wd-seo-0.5.1.zip --activate
 ```
 
 ## Requirements

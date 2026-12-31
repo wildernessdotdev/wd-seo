@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ If you explicitly enable **Enable PageSpeed Insights scores** under **Settings >
 * `wd_seo_admin_bar_enabled` — Filter front-end admin bar SEO menu visibility.
 
 == Changelog ==
+
+= 0.5.1 =
+* Fixed PageSpeed Insights requests with an API key returning only the SEO score. Requests now include all four categories and properly encode the target URL, including URLs with query strings.
 
 = 0.5.0 =
 * Fixed manual PageSpeed checks hanging on sites with `DISABLE_WP_CRON`: manual runs now execute mobile and desktop sequentially via direct REST calls instead of waiting on background WP-Cron, with stale-pending expiry and structured `WP_DEBUG` logging.

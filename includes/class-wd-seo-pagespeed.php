@@ -451,20 +451,20 @@ class WD_SEO_PageSpeed {
 			return new WP_Error( 'wd_seo_speed_invalid', __( 'Strategy must be mobile or desktop.', 'wd-seo' ), array( 'status' => 400 ) );
 		}
 
-		$endpoint = add_query_arg(
-			array(
-				'url'      => $url,
-				'strategy' => $strategy,
-			),
-			'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
-		);
-		foreach ( array( 'performance', 'accessibility', 'best-practices', 'seo' ) as $category ) {
-			$endpoint .= '&category=' . rawurlencode( $category );
-		}
 		$key     = (string) get_option( self::KEY_OPTION, '' );
 		$has_key = '' !== $key;
+		$params  = array(
+			'url'      => rawurlencode( $url ),
+			'strategy' => $strategy,
+		);
 		if ( $has_key ) {
-			$endpoint = add_query_arg( 'key', $key, $endpoint );
+			$params['key'] = $key;
+		}
+		$endpoint = add_query_arg( $params, 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed' );
+
+		// Append repeated categories last: add_query_arg() collapses duplicate keys.
+		foreach ( array( 'performance', 'accessibility', 'best-practices', 'seo' ) as $category ) {
+			$endpoint .= '&category=' . rawurlencode( $category );
 		}
 
 		$started  = microtime( true );
