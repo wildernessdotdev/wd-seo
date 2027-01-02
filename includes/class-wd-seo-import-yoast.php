@@ -41,11 +41,12 @@ class WD_SEO_Import_Yoast {
 	 * @var array<string, string>
 	 */
 	private static $var_map = array(
-		'title'      => '%%title%%',
-		'sitename'   => '%%sitename%%',
-		'sitedesc'   => '%%tagline%%',
-		'sep'        => '%%sep%%',
-		'term_title' => '%%term%%',
+		'title'          => '%%title%%',
+		'sitename'       => '%%sitename%%',
+		'sitedesc'       => '%%tagline%%',
+		'sep'            => '%%sep%%',
+		'term_title'     => '%%term%%',
+		'term_hierarchy' => '%%term_hierarchy%%',
 	);
 
 	/**

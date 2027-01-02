@@ -247,13 +247,14 @@ class WD_SEO_Meta {
 
 		$replacements = array_merge(
 			array(
-				'%%sitename%%' => $sitename,
-				'%%tagline%%'  => $tagline,
-				'%%sep%%'      => $sep,
-				'%%title%%'    => '',
-				'%%term%%'     => '',
-				'%%archive%%'  => '',
-				'%%page%%'     => '',
+				'%%sitename%%'       => $sitename,
+				'%%tagline%%'        => $tagline,
+				'%%sep%%'            => $sep,
+				'%%title%%'          => '',
+				'%%term%%'           => '',
+				'%%term_hierarchy%%' => '',
+				'%%archive%%'        => '',
+				'%%page%%'           => '',
 			),
 			$vars
 		);
@@ -348,6 +349,44 @@ class WD_SEO_Meta {
 	}
 
 	/**
+	 * Template variables for a term title.
+	 *
+	 * %%term_hierarchy%% is the term's ancestors and the term itself, joined with the
+	 * title separator (for example "Axiom - Crave"), as Yoast SEO renders it. It is only
+	 * built when the template uses it.
+	 *
+	 * @param WP_Term $term     Term.
+	 * @param string  $template Template that will be rendered.
+	 * @return array<string, string>
+	 */
+	public static function term_vars( WP_Term $term, $template ) {
+		$name = html_entity_decode( wp_strip_all_tags( $term->name ), ENT_QUOTES, 'UTF-8' );
+		$vars = array( '%%term%%' => $name );
+		if ( false === strpos( (string) $template, '%%term_hierarchy%%' ) ) {
+			return $vars;
+		}
+		$hierarchy = $name;
+		if ( is_taxonomy_hierarchical( $term->taxonomy ) ) {
+			$sep  = ' ' . WD_SEO_Options::get_separator_char() . ' ';
+			$list = get_term_parents_list(
+				$term->term_id,
+				$term->taxonomy,
+				array(
+					'format'    => 'name',
+					'separator' => $sep,
+					'link'      => false,
+					'inclusive' => true,
+				)
+			);
+			if ( is_string( $list ) && '' !== $list ) {
+				$hierarchy = html_entity_decode( wp_strip_all_tags( rtrim( $list, $sep ) ), ENT_QUOTES, 'UTF-8' );
+			}
+		}
+		$vars['%%term_hierarchy%%'] = $hierarchy;
+		return $vars;
+	}
+
+	/**
 	 * Resolve effective SEO title for a term.
 	 *
 	 * @param WP_Term $term Term object.
@@ -356,11 +395,11 @@ class WD_SEO_Meta {
 	public static function resolve_term_title( WP_Term $term ) {
 		$custom = (string) get_term_meta( $term->term_id, '_wd_seo_title', true );
 		if ( '' !== trim( $custom ) ) {
-			return self::render_template( $custom, array( '%%term%%' => $term->name ) );
+			return self::render_template( $custom, self::term_vars( $term, $custom ) );
 		}
 		$templates = WD_SEO_Options::get( 'taxonomy_templates', array() );
 		$tpl       = ! empty( $templates[ $term->taxonomy ] ) ? $templates[ $term->taxonomy ] : '%%term%% %%sep%% %%sitename%%';
-		return self::render_template( $tpl, array( '%%term%%' => $term->name ) );
+		return self::render_template( $tpl, self::term_vars( $term, $tpl ) );
 	}
 
 	/**

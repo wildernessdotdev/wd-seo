@@ -2,6 +2,14 @@
 
 All notable changes to WD SEO are documented in this file.
 
+## [0.8.0] - 2027-01-02
+### Added
+- Front-end filters for themes and plugins: `wd_seo_title` (document title, and og:title / twitter:title unless a social title is set), `wd_seo_description` (meta description, and og:description / twitter:description unless set), `wd_seo_canonical` (canonical and og:url), `wd_seo_og_title`, `wd_seo_og_description`, and `wd_seo_robots` (wp_robots directives after WD SEO sets them).
+- `%%term_hierarchy%%` title token for taxonomy archives: the term's ancestors and the term, joined with the title separator (for example "Axiom - Crave"), matching Yoast SEO.
+
+### Changed
+- The Yoast importer converts Yoast's `%%term_hierarchy%%` variable, so term titles that use it are imported instead of reported as unconvertible.
+
 ## [0.7.0] - 2026-12-31
 ### Added
 - wp wd-seo info [--format=json|table] and REST GET wd-seo/v1/info (manage_options), listing commands and flags, settings with type, default, and allowed values, and template variables.

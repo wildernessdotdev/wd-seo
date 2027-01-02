@@ -349,13 +349,14 @@ class WD_SEO_Info {
 	 */
 	public static function variables() {
 		$notes = array(
-			'sitename' => 'Site title.',
-			'tagline'  => 'Site tagline.',
-			'sep'      => 'Configured title separator.',
-			'title'    => 'Post or page title.',
-			'term'     => 'Term name on taxonomy archives.',
-			'archive'  => 'Always replaced with an empty string.',
-			'page'     => 'Always replaced with an empty string.',
+			'sitename'       => 'Site title.',
+			'tagline'        => 'Site tagline.',
+			'sep'            => 'Configured title separator.',
+			'title'          => 'Post or page title.',
+			'term'           => 'Term name on taxonomy archives.',
+			'term_hierarchy' => 'Term ancestors and the term, joined with the title separator, on taxonomy archives.',
+			'archive'        => 'Always replaced with an empty string.',
+			'page'           => 'Always replaced with an empty string.',
 		);
 		$names = array();
 		$file  = WD_SEO_DIR . 'includes/class-wd-seo-meta.php';

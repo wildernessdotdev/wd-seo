@@ -4,7 +4,7 @@ Tags: seo, llms.txt, markdown, schema, sitemap
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,11 +59,20 @@ If you explicitly enable **Enable PageSpeed Insights scores** under **Settings >
 * `wd_seo_llms_max_items` / `wd_seo_llms_full_max_items` — Filter item caps.
 * `wd_seo_llms_txt` / `wd_seo_llms_full_txt` — Filter final generated text.
 * `wd_seo_schema_graph` — Filter the JSON-LD `@graph` array.
+* `wd_seo_title` — Filter the resolved document title; also used for og:title and twitter:title unless a social title is set.
+* `wd_seo_description` — Filter the resolved meta description; also used for og:description and twitter:description unless set.
+* `wd_seo_canonical` — Filter the canonical URL (also og:url).
+* `wd_seo_og_title` / `wd_seo_og_description` — Filter the Open Graph title and description when no social override is set.
+* `wd_seo_robots` — Filter the wp_robots directives after WD SEO sets them.
 * `wd_seo_markdown_post_types` — Filter post types exposing Markdown endpoints.
 * `wd_seo_markdown_posts_limit` — Filter posts-page Markdown archive limit.
 * `wd_seo_admin_bar_enabled` — Filter front-end admin bar SEO menu visibility.
 
 == Changelog ==
+
+= 0.8.0 =
+* Added front-end filters so themes can adjust WD SEO output: wd_seo_title, wd_seo_description, wd_seo_canonical, wd_seo_og_title, wd_seo_og_description and wd_seo_robots.
+* Added the %%term_hierarchy%% title token (term ancestors and the term, joined with the title separator, as in Yoast SEO). The Yoast importer now converts Yoast's %%term_hierarchy%% instead of skipping those term titles.
 
 = 0.7.0 =
 * Added wp wd-seo info [--format=json|table] and GET /wp-json/wd-seo/v1/info listing commands, settings, and template variables.

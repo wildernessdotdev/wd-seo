@@ -25,6 +25,30 @@ class WD_SEO_Head {
 	}
 
 	/**
+	 * Let other code (themes, plugins) change a resolved head value.
+	 *
+	 * Filters:
+	 * - wd_seo_title: document title and, unless overridden, og:title and twitter:title.
+	 * - wd_seo_description: meta description and, unless overridden, og:description and twitter:description.
+	 * - wd_seo_canonical: canonical URL and og:url.
+	 * - wd_seo_og_title, wd_seo_og_description: Open Graph title and description.
+	 * - wd_seo_robots: core wp_robots directives after WD SEO has set them.
+	 *
+	 * @param string $hook  Filter name.
+	 * @param string $value Resolved value.
+	 * @return string
+	 */
+	private static function filter_value( $hook, $value ) {
+		/**
+		 * Filters a resolved WD SEO head value for the current query.
+		 *
+		 * @param string $value Resolved value.
+		 */
+		$filtered = apply_filters( $hook, $value ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- fixed set of wd_seo_ hooks.
+		return is_string( $filtered ) ? $filtered : $value;
+	}
+
+	/**
 	 * Resolve current page title.
 	 *
 	 * @param string $title Default title.
@@ -35,7 +59,7 @@ class WD_SEO_Head {
 			return $title;
 		}
 
-		$resolved = self::current_title();
+		$resolved = self::filter_value( 'wd_seo_title', self::current_title() );
 		return '' !== $resolved ? $resolved : $title;
 	}
 
@@ -269,7 +293,16 @@ class WD_SEO_Head {
 			$robots['nofollow'] = true;
 		}
 
-		return $robots;
+		/**
+		 * Filters the robots directives after WD SEO has set them.
+		 *
+		 * Runs before other wp_robots callbacks with a later priority. Set 'noindex' => true
+		 * to keep a view out of search results.
+		 *
+		 * @param array<string, bool|string> $robots Directives.
+		 */
+		$filtered = apply_filters( 'wd_seo_robots', $robots );
+		return is_array( $filtered ) ? $filtered : $robots;
 	}
 
 	/**
@@ -280,9 +313,9 @@ class WD_SEO_Head {
 			return;
 		}
 
-		$title       = self::current_title();
-		$description = self::current_description();
-		$canonical   = self::current_canonical();
+		$title       = self::filter_value( 'wd_seo_title', self::current_title() );
+		$description = self::filter_value( 'wd_seo_description', self::current_description() );
+		$canonical   = self::filter_value( 'wd_seo_canonical', self::current_canonical() );
 		$post        = is_singular() ? get_queried_object() : null;
 		$term        = ( is_category() || is_tag() || is_tax() ) ? get_queried_object() : null;
 		$image       = WD_SEO_Meta::resolve_social_image(
@@ -307,24 +340,38 @@ class WD_SEO_Head {
 			$og_title = $title;
 			$og_desc  = $description;
 
+			$og_custom_title = false;
+			$og_custom_desc  = false;
+
 			if ( $post instanceof WP_Post ) {
 				$custom_og_t = (string) get_post_meta( $post->ID, '_wd_seo_og_title', true );
 				$custom_og_d = (string) get_post_meta( $post->ID, '_wd_seo_og_description', true );
 				if ( '' !== $custom_og_t ) {
-					$og_title = $custom_og_t;
+					$og_title        = $custom_og_t;
+					$og_custom_title = true;
 				}
 				if ( '' !== $custom_og_d ) {
-					$og_desc = $custom_og_d;
+					$og_desc        = $custom_og_d;
+					$og_custom_desc = true;
 				}
 			} elseif ( $term instanceof WP_Term ) {
 				$custom_og_t = (string) get_term_meta( $term->term_id, '_wd_seo_og_title', true );
 				$custom_og_d = (string) get_term_meta( $term->term_id, '_wd_seo_og_description', true );
 				if ( '' !== $custom_og_t ) {
-					$og_title = $custom_og_t;
+					$og_title        = $custom_og_t;
+					$og_custom_title = true;
 				}
 				if ( '' !== $custom_og_d ) {
-					$og_desc = $custom_og_d;
+					$og_desc        = $custom_og_d;
+					$og_custom_desc = true;
 				}
+			}
+
+			if ( ! $og_custom_title ) {
+				$og_title = self::filter_value( 'wd_seo_og_title', $og_title );
+			}
+			if ( ! $og_custom_desc ) {
+				$og_desc = self::filter_value( 'wd_seo_og_description', $og_desc );
 			}
 
 			$og_type = ( $post instanceof WP_Post && 'post' === $post->post_type ) ? 'article' : 'website';
